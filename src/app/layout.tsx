@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Kíp 3 – Urea | Quản lý Vận hành",
+  title: "Kíp 3 – Urea | Vận Hành Sản Xuất",
   description: "Hệ thống Quản lý Vận hành & Thi đua – Kíp 3, Xưởng Urea",
 };
 

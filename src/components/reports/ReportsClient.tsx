@@ -9,6 +9,7 @@ import {
   Award,
   CheckCircle2,
   Lightbulb,
+  Calendar,
 } from "lucide-react";
 
 interface MemberScore {
@@ -33,8 +34,25 @@ interface SummaryData {
   monthRewards: number;
 }
 
+function getMonthRange(offset = 0) {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth() + offset;
+  const firstDay = new Date(y, m, 1);
+  const lastDay = new Date(y, m + 1, 0);
+  const fmt = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+      d.getDate()
+    ).padStart(2, "0")}`;
+  return { from: fmt(firstDay), to: fmt(lastDay) };
+}
+
 export function ReportsClient() {
-  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
+  const currentMonth = getMonthRange(0);
+  const prevMonth = getMonthRange(-1);
+
+  const [dateFrom, setDateFrom] = useState(currentMonth.from);
+  const [dateTo, setDateTo] = useState(currentMonth.to);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [summary, setSummary] = useState<SummaryData>({
@@ -47,11 +65,28 @@ export function ReportsClient() {
   });
   const [rankings, setRankings] = useState<MemberScore[]>([]);
 
-  async function loadReport(selectedMonth: string) {
+  const isCurrentMonth =
+    dateFrom === currentMonth.from && dateTo === currentMonth.to;
+  const isPrevMonth = dateFrom === prevMonth.from && dateTo === prevMonth.to;
+  const isAllDates = !dateFrom && !dateTo;
+
+  const periodLabel = isAllDates
+    ? "Tất cả thời gian"
+    : dateFrom && dateTo
+    ? `${dateFrom} → ${dateTo}`
+    : dateFrom
+    ? `Từ ${dateFrom}`
+    : `Đến ${dateTo}`;
+
+  async function loadReport(from: string, to: string) {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch(`/api/reports?month=${encodeURIComponent(selectedMonth)}`);
+      const qs =
+        !from && !to
+          ? "all=1"
+          : `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
+      const res = await fetch(`/api/reports?${qs}`);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Không tải được báo cáo");
       setSummary(data.summary);
@@ -64,8 +99,8 @@ export function ReportsClient() {
   }
 
   useEffect(() => {
-    loadReport(month);
-  }, [month]);
+    loadReport(dateFrom, dateTo);
+  }, [dateFrom, dateTo]);
 
   function exportCSV() {
     const headers = [
@@ -92,28 +127,85 @@ export function ReportsClient() {
       r.compliance,
       r.total,
     ]);
-    const csv = "\uFEFF" + [headers.join(","), ...rows.map((row) => row.join(","))].join("\n");
+    const csv =
+      "\uFEFF" +
+      [headers.join(","), ...rows.map((row) => row.join(","))].join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `Bao_cao_Kip3_Urea_${month}.csv`;
+    const suffix = isAllDates ? "Tat_ca" : `${dateFrom}_${dateTo}`;
+    a.download = `Bao_cao_Kip3_Urea_${suffix}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
 
   return (
     <div className="space-y-5">
-      {/* Thanh công cụ */}
-      <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
-        <div className="flex items-center gap-2">
-          <label className="text-xs font-medium text-slate-600">Kỳ báo cáo:</label>
+      {/* Thanh công cụ + Bộ lọc thời gian */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm print:hidden">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 text-sm font-medium text-slate-600">
+            <Calendar className="h-4 w-4 text-[#21966B]" />
+            <span>Kỳ báo cáo:</span>
+          </div>
           <input
-            type="month"
-            value={month}
-            onChange={(e) => setMonth(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700"
+            type="date"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+            className="rounded-lg border border-slate-200 px-2.5 py-1 text-sm text-slate-700 focus:border-[#1D4562] focus:outline-none"
           />
+          <span className="text-slate-400">→</span>
+          <input
+            type="date"
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
+            className="rounded-lg border border-slate-200 px-2.5 py-1 text-sm text-slate-700 focus:border-[#1D4562] focus:outline-none"
+          />
+          <div className="flex items-center gap-1.5 pl-1">
+            <button
+              type="button"
+              onClick={() => {
+                setDateFrom(currentMonth.from);
+                setDateTo(currentMonth.to);
+              }}
+              className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                isCurrentMonth
+                  ? "bg-[#21966B] text-white"
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+              }`}
+            >
+              Tháng này
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDateFrom(prevMonth.from);
+                setDateTo(prevMonth.to);
+              }}
+              className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                isPrevMonth
+                  ? "bg-[#21966B] text-white"
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+              }`}
+            >
+              Tháng trước
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDateFrom("");
+                setDateTo("");
+              }}
+              className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                isAllDates
+                  ? "bg-[#142D45] text-white"
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+              }`}
+            >
+              Tất cả
+            </button>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">
@@ -162,7 +254,7 @@ export function ReportsClient() {
           <p className="mt-2 text-2xl font-bold text-[#21966B]">
             {summary.tasksDone}/{summary.tasksTotal}
           </p>
-          <p className="mt-0.5 text-[11px] text-slate-400">trong tháng {month}</p>
+          <p className="mt-0.5 text-[11px] text-slate-400">{periodLabel}</p>
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -192,7 +284,7 @@ export function ReportsClient() {
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="border-b border-slate-100 px-4 py-3">
           <h2 className="text-sm font-bold text-[#142D45]">
-            Bảng tổng hợp điểm thi đua Kíp 3 – Urea (Tháng {month})
+            Bảng tổng hợp điểm thi đua Kíp 3 – Urea ({periodLabel})
           </h2>
         </div>
         <table className="w-full text-left text-xs sm:text-sm">

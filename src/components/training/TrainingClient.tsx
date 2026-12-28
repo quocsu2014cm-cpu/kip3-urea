@@ -11,6 +11,7 @@ import {
   XCircle,
   ClipboardCheck,
   Trash2,
+  Calendar,
 } from "lucide-react";
 
 const KIP3_MEMBERS = [
@@ -41,14 +42,45 @@ interface TrainingItem {
   approval_status: string;
 }
 
+function getMonthRange(offset = 0) {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth() + offset;
+  const firstDay = new Date(y, m, 1);
+  const lastDay = new Date(y, m + 1, 0);
+  const fmt = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+      d.getDate()
+    ).padStart(2, "0")}`;
+  return { from: fmt(firstDay), to: fmt(lastDay) };
+}
+
+function isDateInRange(dateStr: string, from: string, to: string) {
+  if (!from && !to) return true;
+  if (!dateStr) return false;
+  let normalized = String(dateStr).trim().slice(0, 10);
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(normalized)) {
+    const [dd, mm, yyyy] = normalized.split("/");
+    normalized = `${yyyy}-${mm}-${dd}`;
+  }
+  if (from && normalized < from) return false;
+  if (to && normalized > to) return false;
+  return true;
+}
+
 export function TrainingClient({ role }: { role: string }) {
   const canReview = role === "ADMIN" || role === "MANAGER";
   const isAdmin = role === "ADMIN";
+
+  const currentMonth = getMonthRange(0);
+  const prevMonth = getMonthRange(-1);
 
   const [items, setItems] = useState<TrainingItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [dateFrom, setDateFrom] = useState(currentMonth.from);
+  const [dateTo, setDateTo] = useState(currentMonth.to);
   const [openModal, setOpenModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -159,12 +191,16 @@ export function TrainingClient({ role }: { role: string }) {
   }
 
   async function handleDelete(item: TrainingItem) {
-    if (!confirm(`Xác nhận xóa bản ghi đào tạo của "${item.trainee_ids}"?`)) return;
+    if (!confirm(`Xác nhận xóa bản ghi đào tạo của "${item.trainee_ids}"?`))
+      return;
     setError("");
     try {
-      const res = await fetch(`/api/training?id=${encodeURIComponent(item.id)}`, {
-        method: "DELETE",
-      });
+      const res = await fetch(
+        `/api/training?id=${encodeURIComponent(item.id)}`,
+        {
+          method: "DELETE",
+        }
+      );
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Xóa thất bại");
       await loadData();
@@ -172,6 +208,11 @@ export function TrainingClient({ role }: { role: string }) {
       setError(err instanceof Error ? err.message : "Có lỗi xảy ra");
     }
   }
+
+  const isCurrentMonth =
+    dateFrom === currentMonth.from && dateTo === currentMonth.to;
+  const isPrevMonth = dateFrom === prevMonth.from && dateTo === prevMonth.to;
+  const isAllDates = !dateFrom && !dateTo;
 
   const filtered = items.filter((it) => {
     const q = search.toLowerCase();
@@ -182,7 +223,8 @@ export function TrainingClient({ role }: { role: string }) {
       it.category.toLowerCase().includes(q);
     const matchStatus =
       statusFilter === "ALL" || it.approval_status === statusFilter;
-    return matchText && matchStatus;
+    const matchDate = isDateInRange(it.training_date, dateFrom, dateTo);
+    return matchText && matchStatus && matchDate;
   });
 
   return (
@@ -217,6 +259,71 @@ export function TrainingClient({ role }: { role: string }) {
           <Plus className="h-4 w-4" />
           Ghi nhận hoàn thành
         </button>
+      </div>
+
+      {/* Bộ lọc ngày tháng / giai đoạn (mặc định: tháng hiện tại) */}
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
+        <div className="flex items-center gap-1.5 text-sm font-medium text-slate-600">
+          <Calendar className="h-4 w-4 text-[#21966B]" />
+          <span>Thời gian:</span>
+        </div>
+        <input
+          type="date"
+          value={dateFrom}
+          onChange={(e) => setDateFrom(e.target.value)}
+          className="rounded-lg border border-slate-200 px-2.5 py-1 text-sm text-slate-700 focus:border-[#1D4562] focus:outline-none"
+        />
+        <span className="text-slate-400">→</span>
+        <input
+          type="date"
+          value={dateTo}
+          onChange={(e) => setDateTo(e.target.value)}
+          className="rounded-lg border border-slate-200 px-2.5 py-1 text-sm text-slate-700 focus:border-[#1D4562] focus:outline-none"
+        />
+        <div className="flex items-center gap-1.5 pl-1">
+          <button
+            type="button"
+            onClick={() => {
+              setDateFrom(currentMonth.from);
+              setDateTo(currentMonth.to);
+            }}
+            className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+              isCurrentMonth
+                ? "bg-[#21966B] text-white"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
+          >
+            Tháng này
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setDateFrom(prevMonth.from);
+              setDateTo(prevMonth.to);
+            }}
+            className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+              isPrevMonth
+                ? "bg-[#21966B] text-white"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
+          >
+            Tháng trước
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setDateFrom("");
+              setDateTo("");
+            }}
+            className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+              isAllDates
+                ? "bg-[#142D45] text-white"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
+          >
+            Tất cả
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -254,8 +361,10 @@ export function TrainingClient({ role }: { role: string }) {
                   colSpan={canReview ? 8 : 7}
                   className="px-4 py-8 text-center text-slate-500"
                 >
-                  Chưa có bản ghi nào. Bấm{" "}
-                  <span className="font-semibold text-[#21966B]">+ Ghi nhận hoàn thành</span>{" "}
+                  Chưa có bản ghi nào trong khoảng thời gian này. Bấm{" "}
+                  <span className="font-semibold text-[#21966B]">
+                    + Ghi nhận hoàn thành
+                  </span>{" "}
                   để cập nhật kết quả đào tạo cho thành viên.
                 </td>
               </tr>
@@ -354,7 +463,9 @@ export function TrainingClient({ role }: { role: string }) {
                   <select
                     required
                     value={form.trainee_ids}
-                    onChange={(e) => setForm({ ...form, trainee_ids: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, trainee_ids: e.target.value })
+                    }
                     className="w-full rounded-lg border border-slate-200 px-3 py-2"
                   >
                     <option value="">-- Chọn thành viên --</option>
@@ -373,7 +484,9 @@ export function TrainingClient({ role }: { role: string }) {
                     type="date"
                     required
                     value={form.training_date}
-                    onChange={(e) => setForm({ ...form, training_date: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, training_date: e.target.value })
+                    }
                     className="w-full rounded-lg border border-slate-200 px-3 py-2"
                   />
                 </div>
@@ -386,7 +499,9 @@ export function TrainingClient({ role }: { role: string }) {
                   </label>
                   <select
                     value={form.category}
-                    onChange={(e) => setForm({ ...form, category: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, category: e.target.value })
+                    }
                     className="w-full rounded-lg border border-slate-200 px-3 py-2"
                   >
                     <option>OPL / Tài liệu kỹ thuật</option>
@@ -403,7 +518,9 @@ export function TrainingClient({ role }: { role: string }) {
                   <input
                     required
                     value={form.trainer_id}
-                    onChange={(e) => setForm({ ...form, trainer_id: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, trainer_id: e.target.value })
+                    }
                     className="w-full rounded-lg border border-slate-200 px-3 py-2"
                   />
                 </div>
@@ -433,7 +550,10 @@ export function TrainingClient({ role }: { role: string }) {
                     min={0}
                     value={form.duration_hours}
                     onChange={(e) =>
-                      setForm({ ...form, duration_hours: Number(e.target.value) })
+                      setForm({
+                        ...form,
+                        duration_hours: Number(e.target.value),
+                      })
                     }
                     className="w-full rounded-lg border border-slate-200 px-3 py-2"
                   />
@@ -447,7 +567,9 @@ export function TrainingClient({ role }: { role: string }) {
                     min={0}
                     max={100}
                     value={form.score}
-                    onChange={(e) => setForm({ ...form, score: Number(e.target.value) })}
+                    onChange={(e) =>
+                      setForm({ ...form, score: Number(e.target.value) })
+                    }
                     className="w-full rounded-lg border border-slate-200 px-3 py-2"
                   />
                 </div>
@@ -458,7 +580,9 @@ export function TrainingClient({ role }: { role: string }) {
                   <input
                     placeholder="VD: Đạt / Tốt"
                     value={form.result}
-                    onChange={(e) => setForm({ ...form, result: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, result: e.target.value })
+                    }
                     className="w-full rounded-lg border border-slate-200 px-3 py-2"
                   />
                 </div>
@@ -502,8 +626,10 @@ export function TrainingClient({ role }: { role: string }) {
               </button>
             </div>
             <p className="mb-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
-              <strong className="text-[#142D45]">{reviewItem.trainee_ids}</strong> —{" "}
-              {reviewItem.topic}
+              <strong className="text-[#142D45]">
+                {reviewItem.trainee_ids}
+              </strong>{" "}
+              — {reviewItem.topic}
             </p>
             <form onSubmit={handleReviewSubmit} className="space-y-3 text-sm">
               <div>
@@ -538,7 +664,10 @@ export function TrainingClient({ role }: { role: string }) {
                   max={100}
                   value={reviewForm.score}
                   onChange={(e) =>
-                    setReviewForm({ ...reviewForm, score: Number(e.target.value) })
+                    setReviewForm({
+                      ...reviewForm,
+                      score: Number(e.target.value),
+                    })
                   }
                   className="w-full rounded-lg border border-slate-200 px-3 py-2"
                 />

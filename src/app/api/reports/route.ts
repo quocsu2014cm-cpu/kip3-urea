@@ -30,6 +30,49 @@ interface MemberScore {
   count: number;
 }
 
+/** Chuẩn hóa chuỗi ngày về dạng "YYYY-MM-DD" */
+function toIsoDate(raw?: string): string {
+  if (!raw) return "";
+  const s = String(raw).trim();
+  if (!s) return "";
+
+  const isoFull = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  if (isoFull) {
+    return `${isoFull[1]}-${isoFull[2].padStart(2, "0")}-${isoFull[3].padStart(2, "0")}`;
+  }
+
+  const dmy = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+  if (dmy) {
+    return `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}`;
+  }
+
+  return "";
+}
+
+/** Chuẩn hóa chuỗi ngày về dạng "YYYY-MM" */
+function toYearMonth(raw?: string): string {
+  if (!raw) return "";
+  const s = String(raw).trim();
+  if (!s) return "";
+
+  const isoMatch = s.match(/^(\d{4})[-/](\d{1,2})(?:[-/]\d{1,2})?/);
+  if (isoMatch) {
+    return `${isoMatch[1]}-${isoMatch[2].padStart(2, "0")}`;
+  }
+
+  const dmyMatch = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+  if (dmyMatch) {
+    return `${dmyMatch[3]}-${dmyMatch[2].padStart(2, "0")}`;
+  }
+
+  const myMatch = s.match(/^(\d{1,2})[-/](\d{4})$/);
+  if (myMatch) {
+    return `${myMatch[2]}-${myMatch[1].padStart(2, "0")}`;
+  }
+
+  return "";
+}
+
 export async function GET(req: NextRequest) {
   const session = await auth();
   const accessToken = (session as unknown as Record<string, unknown>)?.accessToken as string;
@@ -37,7 +80,15 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
   }
 
-  const month = new URL(req.url).searchParams.get("month") || new Date().toISOString().slice(0, 7);
+  const { searchParams } = new URL(req.url);
+  const all = searchParams.get("all") === "1";
+  const from = searchParams.get("from")?.trim() || "";
+  const to = searchParams.get("to")?.trim() || "";
+  const rawMonth = searchParams.get("month")?.trim() || "";
+
+  const now = new Date();
+  const defaultMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const month = !all && !from && !to ? toYearMonth(rawMonth) || defaultMonth : "";
 
   try {
     const sheets = getSheetsClient(accessToken);
@@ -81,10 +132,35 @@ export async function GET(req: NextRequest) {
       return map.get(key)!;
     };
 
-    // Khởi tạo đủ 12 thành viên Kíp 3
     for (const m of KIP3_MEMBERS) ensure(m);
 
-    const inMonth = (dateStr?: string) => !month || (dateStr || "").startsWith(month);
+    // Kiểm tra bản ghi có nằm trong bộ lọc thời gian không
+    const inPeriod = (dateStr?: string) => {
+      if (all) return true;
+      if (from || to) {
+        const d = toIsoDate(dateStr);
+        if (!d) return false;
+        if (from && d < from) return false;
+        if (to && d > to) return false;
+        return true;
+      }
+      return toYearMonth(dateStr) === month;
+    };
+
+    // Riêng REWARDS thường lưu dạng YYYY-MM nên kiểm tra theo tháng
+    const rewardInPeriod = (periodVal?: string) => {
+      if (all) return true;
+      const ym = toYearMonth(periodVal);
+      if (!ym) return false;
+      if (from || to) {
+        const fromYm = from ? from.slice(0, 7) : "";
+        const toYm = to ? to.slice(0, 7) : "";
+        if (fromYm && ym < fromYm) return false;
+        if (toYm && ym > toYm) return false;
+        return true;
+      }
+      return ym === month;
+    };
 
     let totalRecords = 0;
     let totalIdeas = 0;
@@ -94,7 +170,7 @@ export async function GET(req: NextRequest) {
     // 1. ACTIVITIES (OPS, UNION, COMP)
     for (const r of activities) {
       if (r[19] === "DELETED" || r[13] !== "APPROVED") continue;
-      if (!inMonth(r[2])) continue;
+      if (!inPeriod(r[2])) continue;
       const member = r[3];
       if (!member) continue;
       const score = Number(r[8] || 0);
@@ -106,10 +182,10 @@ export async function GET(req: NextRequest) {
       totalRecords += 1;
     }
 
-    // 2. TRAINING (Cột: B:date | D:member | L:score | M:approval | P:status)
+    // 2. TRAINING
     for (const r of training) {
       if (r[15] === "DELETED" || r[12] !== "APPROVED") continue;
-      if (!inMonth(r[1])) continue;
+      if (!inPeriod(r[1])) continue;
       const member = r[3];
       if (!member) continue;
       const score = Number(r[11] || 0);
@@ -119,10 +195,10 @@ export async function GET(req: NextRequest) {
       totalRecords += 1;
     }
 
-    // 3. EQUIPMENT (B:date | F:member | N:score | O:approval | R:status)
+    // 3. EQUIPMENT
     for (const r of equipment) {
       if (r[17] === "DELETED" || r[14] !== "APPROVED") continue;
-      if (!inMonth(r[1])) continue;
+      if (!inPeriod(r[1])) continue;
       const member = r[5];
       if (!member) continue;
       const score = Number(r[13] || 0);
@@ -132,10 +208,10 @@ export async function GET(req: NextRequest) {
       totalRecords += 1;
     }
 
-    // 4. TASKS (E:assignee | H:due_date | K:status | L:score)
+    // 4. TASKS
     for (const r of tasks) {
       if (r[10] === "DELETED") continue;
-      if (!inMonth(r[7])) continue;
+      if (!inPeriod(r[7])) continue;
       tasksTotal += 1;
       if (r[10] === "DONE") tasksDone += 1;
       const member = r[4];
@@ -147,10 +223,10 @@ export async function GET(req: NextRequest) {
       totalRecords += 1;
     }
 
-    // 5. IDEAS (B:proposer | C:date | K:score | L:approval | O:status)
+    // 5. IDEAS
     for (const r of ideas) {
       if (r[14] === "DELETED") continue;
-      if (!inMonth(r[2])) continue;
+      if (!inPeriod(r[2])) continue;
       totalIdeas += 1;
       if (r[11] !== "APPROVED") continue;
       const member = r[1];
@@ -162,9 +238,9 @@ export async function GET(req: NextRequest) {
       totalRecords += 1;
     }
 
-    // 6. REWARDS (C:period_value | K:status)
+    // 6. REWARDS
     const monthRewards = rewards.filter(
-      (r) => r[10] === "APPROVED" && (!month || (r[2] || "").startsWith(month))
+      (r) => r[10] === "APPROVED" && rewardInPeriod(r[2])
     ).length;
 
     const rankings = Array.from(map.values())
@@ -185,6 +261,9 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       month,
+      from,
+      to,
+      all,
       summary: {
         totalRecords,
         totalTeamScore,

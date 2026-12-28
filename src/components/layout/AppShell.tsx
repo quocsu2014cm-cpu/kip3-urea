@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -21,6 +22,8 @@ import {
   UserCog,
   LogOut,
   Factory,
+  Menu,
+  X,
 } from "lucide-react";
 
 interface AppShellProps {
@@ -57,6 +60,12 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const pathname = usePathname();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Tự đóng menu khi chuyển sang trang khác trên điện thoại
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
 
   const items =
     role === "ADMIN"
@@ -68,20 +77,45 @@ export function AppShell({
 
   return (
     <div className="flex min-h-screen bg-slate-50">
-      {/* Sidebar bên trái */}
-      <aside className="flex w-60 shrink-0 flex-col bg-[#142D45] text-white print:hidden">
-        <div className="flex items-center gap-2.5 border-b border-white/10 px-4 py-4">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#21966B]">
-            <Factory className="h-5 w-5 text-white" />
+      {/* Lớp nền mờ khi mở menu trên điện thoại */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/40 lg:hidden print:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Sidebar bên trái: trượt trên điện thoại, cố định trên máy tính */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col bg-[#142D45] text-white transition-transform duration-200 ease-in-out lg:static lg:z-auto lg:w-60 lg:translate-x-0 print:hidden ${
+          mobileMenuOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"
+        }`}
+      >
+        <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#21966B]">
+              <Factory className="h-5 w-5 text-white" />
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold tracking-wide">
+                KÍP 3 – UREA
+              </p>
+              <p className="truncate text-[11px] text-slate-300">
+                Theo dõi vận hành
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-bold tracking-wide">
-              KÍP 3 – UREA
-            </p>
-            <p className="truncate text-[11px] text-slate-300">
-              Theo dõi vận hành
-            </p>
-          </div>
+
+          {/* Nút đóng X chỉ hiện trên điện thoại */}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(false)}
+            className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10 hover:text-white lg:hidden"
+            aria-label="Đóng menu"
+          >
+            <X className="h-5 w-5" />
+          </button>
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto px-2.5 py-3">
@@ -93,6 +127,7 @@ export function AppShell({
               <Link
                 key={item.href}
                 href={item.href}
+                onClick={() => setMobileMenuOpen(false)}
                 className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition ${
                   active
                     ? "bg-[#21966B] text-white shadow-sm"
@@ -109,34 +144,52 @@ export function AppShell({
 
       {/* Khu vực nội dung chính */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-5 print:hidden">
-          <p className="truncate text-sm font-bold text-[#142D45]">
-            Hệ thống Quản lý Vận hành – Kíp 3 – Urea
-          </p>
+        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 sm:px-5 print:hidden">
+          <div className="flex min-w-0 items-center gap-2">
+            {/* Nút mở menu ☰ chỉ hiện trên điện thoại */}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 text-[#142D45] hover:bg-slate-50 lg:hidden"
+              aria-label="Mở menu"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <p className="truncate text-sm font-bold text-[#142D45]">
+              <span className="hidden sm:inline">
+                Hệ thống Quản lý Vận hành –{" "}
+              </span>
+              Kíp 3 – Urea
+            </p>
+          </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <div className="text-right leading-tight">
-              <p className="text-xs font-bold uppercase text-[#142D45]">
+              <p className="max-w-[120px] truncate text-xs font-bold uppercase text-[#142D45] sm:max-w-none">
                 {userName}
               </p>
-              <p className="text-[11px] text-slate-500">
+              <p className="hidden text-[11px] text-slate-500 sm:block">
                 {userEmail} •{" "}
                 <span className="font-semibold text-[#21966B]">{role}</span>
+              </p>
+              <p className="text-[10px] font-semibold text-[#21966B] sm:hidden">
+                {role}
               </p>
             </div>
             <form action={signOutAction}>
               <button
                 type="submit"
-                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50"
+                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 sm:px-3"
+                title="Đăng xuất"
               >
                 <LogOut className="h-3.5 w-3.5" />
-                Đăng xuất
+                <span className="hidden sm:inline">Đăng xuất</span>
               </button>
             </form>
           </div>
         </header>
 
-        <main className="flex-1 p-5">{children}</main>
+        <main className="flex-1 p-3 sm:p-5">{children}</main>
       </div>
     </div>
   );

@@ -14,6 +14,7 @@ import {
   ClipboardList,
   ArrowRight,
   Trophy,
+  Calendar,
 } from "lucide-react";
 
 interface MemberScore {
@@ -39,8 +40,17 @@ const QUICK_LINKS = [
   { href: "/reports", label: "15. Báo cáo", icon: BarChart3, color: "text-[#142D45] bg-slate-100" },
 ];
 
+function getMonthString(offset = 0) {
+  const now = new Date();
+  const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
 export function DashboardClient() {
-  const month = new Date().toISOString().slice(0, 7);
+  const currentMonth = getMonthString(0);
+  const prevMonth = getMonthString(-1);
+
+  const [month, setMonth] = useState(currentMonth);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [summary, setSummary] = useState<SummaryData>({
@@ -76,11 +86,54 @@ export function DashboardClient() {
 
   return (
     <div className="space-y-5">
+      {/* Bộ lọc tháng (mặc định: tháng hiện tại) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 text-sm font-medium text-slate-600">
+            <Calendar className="h-4 w-4 text-[#21966B]" />
+            <span>Kỳ báo cáo:</span>
+          </div>
+          <input
+            type="month"
+            value={month}
+            onChange={(e) => {
+              if (e.target.value) setMonth(e.target.value);
+            }}
+            className="rounded-lg border border-slate-200 px-2.5 py-1 text-sm font-medium text-slate-700 focus:border-[#1D4562] focus:outline-none"
+          />
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setMonth(prevMonth)}
+            className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+              month === prevMonth
+                ? "bg-[#21966B] text-white"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
+          >
+            Tháng trước
+          </button>
+          <button
+            type="button"
+            onClick={() => setMonth(currentMonth)}
+            className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+              month === currentMonth
+                ? "bg-[#21966B] text-white"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
+          >
+            Tháng này
+          </button>
+        </div>
+      </div>
+
       {error && (
         <div className="rounded-lg bg-red-50 p-3 text-xs text-red-700">{error}</div>
       )}
 
-      {/* 4 Thẻ KPI tháng hiện tại */}
+      {/* 4 Thẻ KPI theo tháng đang chọn */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex items-center justify-between">

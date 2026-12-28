@@ -12,6 +12,7 @@ import {
   ClipboardCheck,
   Trash2,
   Award,
+  Calendar,
 } from "lucide-react";
 
 const KIP3_MEMBERS = [
@@ -56,14 +57,35 @@ const GRADE_STYLE: Record<string, string> = {
   C: "bg-red-50 text-red-600 border-red-200",
 };
 
+function getMonthString(offset = 0) {
+  const now = new Date();
+  const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function normalizeYearMonth(raw?: string): string {
+  if (!raw) return "";
+  const s = String(raw).trim();
+  const iso = s.match(/^(\d{4})[-/](\d{1,2})/);
+  if (iso) return `${iso[1]}-${iso[2].padStart(2, "0")}`;
+  const my = s.match(/^(\d{1,2})[-/](\d{4})$/);
+  if (my) return `${my[2]}-${my[1].padStart(2, "0")}`;
+  return "";
+}
+
 export function RewardsClient({ role }: { role: string }) {
   const canReview = role === "ADMIN" || role === "MANAGER";
   const isAdmin = role === "ADMIN";
+
+  const currentMonth = getMonthString(0);
+  const prevMonth = getMonthString(-1);
 
   const [items, setItems] = useState<RewardItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [periodTypeFilter, setPeriodTypeFilter] = useState("ALL");
+  const [monthFilter, setMonthFilter] = useState(currentMonth);
   const [openModal, setOpenModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -75,7 +97,6 @@ export function RewardsClient({ role }: { role: string }) {
     status: "APPROVED" as "APPROVED" | "REJECTED" | "PENDING",
   });
 
-  const currentMonth = new Date().toISOString().slice(0, 7);
   const [form, setForm] = useState({
     period_type: "MONTH" as "MONTH" | "QUARTER" | "YEAR",
     period_value: currentMonth,
@@ -194,7 +215,13 @@ export function RewardsClient({ role }: { role: string }) {
       it.reason.toLowerCase().includes(q) ||
       it.period_value.toLowerCase().includes(q);
     const matchStatus = statusFilter === "ALL" || it.status === statusFilter;
-    return matchText && matchStatus;
+    const matchPeriodType =
+      periodTypeFilter === "ALL" || it.period_type === periodTypeFilter;
+    const matchMonth =
+      !monthFilter ||
+      normalizeYearMonth(it.period_value) === monthFilter ||
+      it.period_value.trim().startsWith(monthFilter);
+    return matchText && matchStatus && matchPeriodType && matchMonth;
   });
 
   return (
@@ -210,6 +237,16 @@ export function RewardsClient({ role }: { role: string }) {
               className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm focus:border-[#1D4562] focus:outline-none"
             />
           </div>
+          <select
+            value={periodTypeFilter}
+            onChange={(e) => setPeriodTypeFilter(e.target.value)}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+          >
+            <option value="ALL">Tất cả loại kỳ</option>
+            <option value="MONTH">Tháng</option>
+            <option value="QUARTER">Quý</option>
+            <option value="YEAR">Năm</option>
+          </select>
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
@@ -229,6 +266,55 @@ export function RewardsClient({ role }: { role: string }) {
           <Plus className="h-4 w-4" />
           Đề xuất khen thưởng
         </button>
+      </div>
+
+      {/* Bộ lọc kỳ / tháng (mặc định: tháng hiện tại) */}
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
+        <div className="flex items-center gap-1.5 text-sm font-medium text-slate-600">
+          <Calendar className="h-4 w-4 text-[#21966B]" />
+          <span>Kỳ khen thưởng:</span>
+        </div>
+        <input
+          type="month"
+          value={monthFilter}
+          onChange={(e) => setMonthFilter(e.target.value)}
+          className="rounded-lg border border-slate-200 px-2.5 py-1 text-sm text-slate-700 focus:border-[#1D4562] focus:outline-none"
+        />
+        <div className="flex items-center gap-1.5 pl-1">
+          <button
+            type="button"
+            onClick={() => setMonthFilter(currentMonth)}
+            className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+              monthFilter === currentMonth
+                ? "bg-[#21966B] text-white"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
+          >
+            Tháng này
+          </button>
+          <button
+            type="button"
+            onClick={() => setMonthFilter(prevMonth)}
+            className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+              monthFilter === prevMonth
+                ? "bg-[#21966B] text-white"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
+          >
+            Tháng trước
+          </button>
+          <button
+            type="button"
+            onClick={() => setMonthFilter("")}
+            className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+              !monthFilter
+                ? "bg-[#142D45] text-white"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
+          >
+            Tất cả
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -251,16 +337,24 @@ export function RewardsClient({ role }: { role: string }) {
           <tbody className="divide-y divide-slate-100">
             {loading ? (
               <tr>
-                <td colSpan={canReview ? 7 : 6} className="px-4 py-8 text-center text-slate-500">
+                <td
+                  colSpan={canReview ? 7 : 6}
+                  className="px-4 py-8 text-center text-slate-500"
+                >
                   <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />
                   Đang tải dữ liệu từ Google Sheets...
                 </td>
               </tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={canReview ? 7 : 6} className="px-4 py-8 text-center text-slate-500">
-                  Chưa có đề xuất khen thưởng nào. Bấm{" "}
-                  <span className="font-semibold text-[#21966B]">+ Đề xuất khen thưởng</span>{" "}
+                <td
+                  colSpan={canReview ? 7 : 6}
+                  className="px-4 py-8 text-center text-slate-500"
+                >
+                  Chưa có đề xuất khen thưởng nào trong kỳ này. Bấm{" "}
+                  <span className="font-semibold text-[#21966B]">
+                    + Đề xuất khen thưởng
+                  </span>{" "}
                   để ghi nhận thành viên xuất sắc.
                 </td>
               </tr>
@@ -369,7 +463,10 @@ export function RewardsClient({ role }: { role: string }) {
                     onChange={(e) =>
                       setForm({
                         ...form,
-                        period_type: e.target.value as "MONTH" | "QUARTER" | "YEAR",
+                        period_type: e.target.value as
+                          | "MONTH"
+                          | "QUARTER"
+                          | "YEAR",
                       })
                     }
                     className="w-full rounded-lg border border-slate-200 px-3 py-2"
@@ -386,7 +483,9 @@ export function RewardsClient({ role }: { role: string }) {
                   <input
                     required
                     value={form.period_value}
-                    onChange={(e) => setForm({ ...form, period_value: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, period_value: e.target.value })
+                    }
                     className="w-full rounded-lg border border-slate-200 px-3 py-2"
                   />
                 </div>
@@ -400,7 +499,9 @@ export function RewardsClient({ role }: { role: string }) {
                   <select
                     required
                     value={form.member_id}
-                    onChange={(e) => setForm({ ...form, member_id: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, member_id: e.target.value })
+                    }
                     className="w-full rounded-lg border border-slate-200 px-3 py-2"
                   >
                     <option value="">-- Chọn --</option>
@@ -420,7 +521,9 @@ export function RewardsClient({ role }: { role: string }) {
                     min={0}
                     max={100}
                     value={form.total_score}
-                    onChange={(e) => setForm({ ...form, total_score: Number(e.target.value) })}
+                    onChange={(e) =>
+                      setForm({ ...form, total_score: Number(e.target.value) })
+                    }
                     className="w-full rounded-lg border border-slate-200 px-3 py-2"
                   />
                 </div>
@@ -468,7 +571,9 @@ export function RewardsClient({ role }: { role: string }) {
                   rows={2}
                   placeholder="VD: Phát hiện sớm bất thường rò van, đóng góp 2 ý tưởng cải tiến..."
                   value={form.highlight}
-                  onChange={(e) => setForm({ ...form, highlight: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, highlight: e.target.value })
+                  }
                   className="w-full rounded-lg border border-slate-200 px-3 py-2"
                 />
               </div>
@@ -511,8 +616,8 @@ export function RewardsClient({ role }: { role: string }) {
               </button>
             </div>
             <p className="mb-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
-              <strong className="text-[#142D45]">{reviewItem.member_id}</strong> —{" "}
-              {PERIOD_LABEL[reviewItem.period_type]} {reviewItem.period_value}
+              <strong className="text-[#142D45]">{reviewItem.member_id}</strong>{" "}
+              — {PERIOD_LABEL[reviewItem.period_type]} {reviewItem.period_value}
             </p>
             <form onSubmit={handleReviewSubmit} className="space-y-3 text-sm">
               <div>

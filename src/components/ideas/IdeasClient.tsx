@@ -11,6 +11,7 @@ import {
   XCircle,
   ClipboardCheck,
   Trash2,
+  Calendar,
 } from "lucide-react";
 
 const KIP3_MEMBERS = [
@@ -42,14 +43,45 @@ interface IdeaItem {
   approval_status: string;
 }
 
+function getMonthRange(offset = 0) {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth() + offset;
+  const firstDay = new Date(y, m, 1);
+  const lastDay = new Date(y, m + 1, 0);
+  const fmt = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+      d.getDate()
+    ).padStart(2, "0")}`;
+  return { from: fmt(firstDay), to: fmt(lastDay) };
+}
+
+function isDateInRange(dateStr: string, from: string, to: string) {
+  if (!from && !to) return true;
+  if (!dateStr) return false;
+  let normalized = String(dateStr).trim().slice(0, 10);
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(normalized)) {
+    const [dd, mm, yyyy] = normalized.split("/");
+    normalized = `${yyyy}-${mm}-${dd}`;
+  }
+  if (from && normalized < from) return false;
+  if (to && normalized > to) return false;
+  return true;
+}
+
 export function IdeasClient({ role }: { role: string }) {
   const canReview = role === "ADMIN" || role === "MANAGER";
   const isAdmin = role === "ADMIN";
+
+  const currentMonth = getMonthRange(0);
+  const prevMonth = getMonthRange(-1);
 
   const [items, setItems] = useState<IdeaItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [dateFrom, setDateFrom] = useState(currentMonth.from);
+  const [dateTo, setDateTo] = useState(currentMonth.to);
   const [openModal, setOpenModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -178,6 +210,11 @@ export function IdeasClient({ role }: { role: string }) {
     }
   }
 
+  const isCurrentMonth =
+    dateFrom === currentMonth.from && dateTo === currentMonth.to;
+  const isPrevMonth = dateFrom === prevMonth.from && dateTo === prevMonth.to;
+  const isAllDates = !dateFrom && !dateTo;
+
   const filtered = items.filter((it) => {
     const q = search.toLowerCase();
     const matchText =
@@ -187,7 +224,8 @@ export function IdeasClient({ role }: { role: string }) {
       it.problem.toLowerCase().includes(q);
     const matchStatus =
       statusFilter === "ALL" || it.approval_status === statusFilter;
-    return matchText && matchStatus;
+    const matchDate = isDateInRange(it.proposed_date, dateFrom, dateTo);
+    return matchText && matchStatus && matchDate;
   });
 
   return (
@@ -224,6 +262,71 @@ export function IdeasClient({ role }: { role: string }) {
         </button>
       </div>
 
+      {/* Bộ lọc ngày tháng / giai đoạn (mặc định: tháng hiện tại) */}
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
+        <div className="flex items-center gap-1.5 text-sm font-medium text-slate-600">
+          <Calendar className="h-4 w-4 text-[#21966B]" />
+          <span>Thời gian:</span>
+        </div>
+        <input
+          type="date"
+          value={dateFrom}
+          onChange={(e) => setDateFrom(e.target.value)}
+          className="rounded-lg border border-slate-200 px-2.5 py-1 text-sm text-slate-700 focus:border-[#1D4562] focus:outline-none"
+        />
+        <span className="text-slate-400">→</span>
+        <input
+          type="date"
+          value={dateTo}
+          onChange={(e) => setDateTo(e.target.value)}
+          className="rounded-lg border border-slate-200 px-2.5 py-1 text-sm text-slate-700 focus:border-[#1D4562] focus:outline-none"
+        />
+        <div className="flex items-center gap-1.5 pl-1">
+          <button
+            type="button"
+            onClick={() => {
+              setDateFrom(currentMonth.from);
+              setDateTo(currentMonth.to);
+            }}
+            className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+              isCurrentMonth
+                ? "bg-[#21966B] text-white"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
+          >
+            Tháng này
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setDateFrom(prevMonth.from);
+              setDateTo(prevMonth.to);
+            }}
+            className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+              isPrevMonth
+                ? "bg-[#21966B] text-white"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
+          >
+            Tháng trước
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setDateFrom("");
+              setDateTo("");
+            }}
+            className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+              isAllDates
+                ? "bg-[#142D45] text-white"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
+          >
+            Tất cả
+          </button>
+        </div>
+      </div>
+
       {error && (
         <div className="rounded-lg bg-red-50 p-3 text-xs text-red-700">{error}</div>
       )}
@@ -252,7 +355,7 @@ export function IdeasClient({ role }: { role: string }) {
             ) : filtered.length === 0 ? (
               <tr>
                 <td colSpan={canReview ? 7 : 6} className="px-4 py-8 text-center text-slate-500">
-                  Chưa có ý tưởng nào. Bấm{" "}
+                  Chưa có ý tưởng nào trong khoảng thời gian này. Bấm{" "}
                   <span className="font-semibold text-[#21966B]">+ Ghi nhận ý tưởng</span>{" "}
                   để thêm ý tưởng nổi trội trong tháng.
                 </td>
