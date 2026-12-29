@@ -192,10 +192,12 @@ export function OperationsClient({ role }: { role: string }) {
   const isAllDates = !dateFrom && !dateTo;
 
   const filtered = items.filter((it) => {
+    const q = search.toLowerCase();
     const matchText =
-      it.title.toLowerCase().includes(search.toLowerCase()) ||
-      it.member_id.toLowerCase().includes(search.toLowerCase()) ||
-      it.type_id.toLowerCase().includes(search.toLowerCase());
+      it.title.toLowerCase().includes(q) ||
+      (it.detail || "").toLowerCase().includes(q) ||
+      it.member_id.toLowerCase().includes(q) ||
+      it.type_id.toLowerCase().includes(q);
     const matchStatus =
       statusFilter === "ALL" || it.approval_status === statusFilter;
     const matchDate = isDateInRange(it.activity_date, dateFrom, dateTo);
@@ -212,7 +214,7 @@ export function OperationsClient({ role }: { role: string }) {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm tiêu đề, thành viên..."
+              placeholder="Tìm tiêu đề, chi tiết, thành viên..."
               className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm focus:border-[#1D4562] focus:outline-none"
             />
           </div>
@@ -315,6 +317,7 @@ export function OperationsClient({ role }: { role: string }) {
               <th className="px-4 py-3">Thành viên</th>
               <th className="px-4 py-3">Nhóm hoạt động</th>
               <th className="px-4 py-3">Tiêu đề</th>
+              <th className="min-w-[200px] px-4 py-3">Nội dung chi tiết</th>
               <th className="px-4 py-3 text-center">Điểm</th>
               <th className="px-4 py-3 text-center">Trạng thái</th>
               {canReview && (
@@ -326,7 +329,7 @@ export function OperationsClient({ role }: { role: string }) {
             {loading ? (
               <tr>
                 <td
-                  colSpan={canReview ? 7 : 6}
+                  colSpan={canReview ? 8 : 7}
                   className="px-4 py-8 text-center text-slate-500"
                 >
                   <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />
@@ -336,7 +339,7 @@ export function OperationsClient({ role }: { role: string }) {
             ) : filtered.length === 0 ? (
               <tr>
                 <td
-                  colSpan={canReview ? 7 : 6}
+                  colSpan={canReview ? 8 : 7}
                   className="px-4 py-8 text-center text-slate-500"
                 >
                   Không có bản ghi phù hợp.
@@ -358,6 +361,11 @@ export function OperationsClient({ role }: { role: string }) {
                       <p className="mt-0.5 text-xs font-normal text-slate-500">
                         Nhận xét: {item.comment}
                       </p>
+                    )}
+                  </td>
+                  <td className="max-w-xs whitespace-pre-line px-4 py-3 text-xs text-slate-600">
+                    {item.detail || (
+                      <span className="italic text-slate-400">—</span>
                     )}
                   </td>
                   <td className="px-4 py-3 text-center font-semibold text-[#1D4562]">
@@ -559,10 +567,17 @@ export function OperationsClient({ role }: { role: string }) {
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <p className="mb-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
-              <strong className="text-[#142D45]">{reviewItem.member_id}</strong>{" "}
-              — {reviewItem.title}
-            </p>
+            <div className="mb-3 space-y-1 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
+              <p>
+                <strong className="text-[#142D45]">{reviewItem.member_id}</strong>{" "}
+                — {reviewItem.title}
+              </p>
+              {reviewItem.detail && (
+                <p className="whitespace-pre-line text-slate-500">
+                  <strong>Chi tiết:</strong> {reviewItem.detail}
+                </p>
+              )}
+            </div>
             <form onSubmit={handleReviewSubmit} className="space-y-3 text-sm">
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-600">
