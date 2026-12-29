@@ -20,6 +20,7 @@ import {
   StickyNote,
   BarChart3,
   UserCog,
+  Link2,
   LogOut,
   Factory,
   Menu,
@@ -72,8 +73,12 @@ export function AppShell({
       ? [
           ...NAV_ITEMS,
           { href: "/admin/members", label: "16. Thành viên", icon: UserCog },
+          { href: "/links", label: "17. Liên kết nhanh", icon: Link2 },
         ]
-      : NAV_ITEMS;
+      : [
+          ...NAV_ITEMS,
+          { href: "/links", label: "17. Liên kết nhanh", icon: Link2 },
+        ];
 
   return (
     <div className="flex min-h-screen bg-slate-50">
