@@ -2,11 +2,9 @@
 
 import { useState } from "react";
 import { signIn } from "next-auth/react";
-import { useRouter } from "next/navigation";
 import { Factory, Loader2, Lock, User } from "lucide-react";
 
 export default function LoginPage() {
-  const router = useRouter();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -17,20 +15,25 @@ export default function LoginPage() {
     setLoading(true);
     setError("");
 
-    const res = await signIn("credentials", {
-      username,
-      password,
-      redirect: false,
-    });
+    try {
+      const res = await signIn("credentials", {
+        username,
+        password,
+        redirect: false,
+      });
 
-    if (res?.error) {
-      setError("Sai tên đăng nhập hoặc mật khẩu. Vui lòng thử lại.");
+      if (!res || res.error) {
+        setError("Sai tên đăng nhập hoặc mật khẩu. Vui lòng thử lại.");
+        setLoading(false);
+        return;
+      }
+
+      // Chuyển hướng cứng để trình duyệt gửi kèm cookie phiên mới ngay lập tức
+      window.location.href = "/dashboard";
+    } catch {
+      setError("Có lỗi kết nối khi đăng nhập. Vui lòng thử lại.");
       setLoading(false);
-      return;
     }
-
-    router.push("/dashboard");
-    router.refresh();
   }
 
   return (
