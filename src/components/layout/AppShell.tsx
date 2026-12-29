@@ -25,6 +25,7 @@ import {
   Factory,
   Menu,
   X,
+  Target,
 } from "lucide-react";
 
 interface AppShellProps {
@@ -62,6 +63,9 @@ export function AppShell({
 }: AppShellProps) {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Kiểm tra đang ở Tab nào
+  const isGoalsTab = pathname === "/goals" || pathname.startsWith("/goals/");
 
   // Tự đóng menu khi chuyển sang trang khác trên điện thoại
   useEffect(() => {
@@ -127,7 +131,8 @@ export function AppShell({
           {items.map((item) => {
             const Icon = item.icon;
             const active =
-              pathname === item.href || pathname.startsWith(`${item.href}/`);
+              !isGoalsTab &&
+              (pathname === item.href || pathname.startsWith(`${item.href}/`));
             return (
               <Link
                 key={item.href}
@@ -149,48 +154,101 @@ export function AppShell({
 
       {/* Khu vực nội dung chính */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 sm:px-5 print:hidden">
-          <div className="flex min-w-0 items-center gap-2">
-            {/* Nút mở menu ☰ chỉ hiện trên điện thoại */}
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 text-[#142D45] hover:bg-slate-50 lg:hidden"
-              aria-label="Mở menu"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            <p className="truncate text-sm font-bold text-[#142D45]">
-              <span className="hidden sm:inline">
-                Hệ thống Quản lý Vận hành –{" "}
-              </span>
-              Kíp 3 – Urea
-            </p>
-          </div>
+        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white print:hidden">
+          <div className="flex h-14 items-center justify-between gap-2 px-3 sm:px-5">
+            <div className="flex min-w-0 items-center gap-3">
+              {/* Nút mở menu ☰ chỉ hiện trên điện thoại */}
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 text-[#142D45] hover:bg-slate-50 lg:hidden"
+                aria-label="Mở menu"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
 
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <div className="text-right leading-tight">
-              <p className="max-w-[120px] truncate text-xs font-bold uppercase text-[#142D45] sm:max-w-none">
-                {userName}
-              </p>
-              <p className="hidden text-[11px] text-slate-500 sm:block">
-                {userEmail} •{" "}
-                <span className="font-semibold text-[#21966B]">{role}</span>
-              </p>
-              <p className="text-[10px] font-semibold text-[#21966B] sm:hidden">
-                {role}
+              {/* Thanh Tab chuyển phân hệ trên máy tính */}
+              <div className="hidden items-center gap-1 rounded-lg bg-slate-100 p-1 md:flex">
+                <Link
+                  href="/dashboard"
+                  className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                    !isGoalsTab
+                      ? "bg-white text-[#142D45] shadow-sm"
+                      : "text-slate-600 hover:text-[#142D45]"
+                  }`}
+                >
+                  <Factory className="h-3.5 w-3.5 text-[#21966B]" />
+                  Vận hành Sản xuất
+                </Link>
+                <Link
+                  href="/goals"
+                  className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                    isGoalsTab
+                      ? "bg-white text-[#142D45] shadow-sm"
+                      : "text-slate-600 hover:text-[#142D45]"
+                  }`}
+                >
+                  <Target className="h-3.5 w-3.5 text-[#1D4562]" />
+                  Theo dõi Mục tiêu
+                </Link>
+              </div>
+
+              {/* Tiêu đề gọn trên điện thoại */}
+              <p className="truncate text-sm font-bold text-[#142D45] md:hidden">
+                Kíp 3 – Urea
               </p>
             </div>
-            <form action={signOutAction}>
-              <button
-                type="submit"
-                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 sm:px-3"
-                title="Đăng xuất"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Đăng xuất</span>
-              </button>
-            </form>
+
+            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+              <div className="text-right leading-tight">
+                <p className="max-w-[120px] truncate text-xs font-bold uppercase text-[#142D45] sm:max-w-none">
+                  {userName}
+                </p>
+                <p className="hidden text-[11px] text-slate-500 sm:block">
+                  {userEmail} •{" "}
+                  <span className="font-semibold text-[#21966B]">{role}</span>
+                </p>
+                <p className="text-[10px] font-semibold text-[#21966B] sm:hidden">
+                  {role}
+                </p>
+              </div>
+              <form action={signOutAction}>
+                <button
+                  type="submit"
+                  className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 sm:px-3"
+                  title="Đăng xuất"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Đăng xuất</span>
+                </button>
+              </form>
+            </div>
+          </div>
+
+          {/* Thanh Tab chuyển phân hệ trên điện thoại */}
+          <div className="flex items-center gap-1.5 border-t border-slate-100 bg-slate-50 px-3 py-1.5 md:hidden">
+            <Link
+              href="/dashboard"
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-semibold transition ${
+                !isGoalsTab
+                  ? "bg-white text-[#142D45] shadow-sm"
+                  : "text-slate-600"
+              }`}
+            >
+              <Factory className="h-3.5 w-3.5 text-[#21966B]" />
+              Vận hành SX
+            </Link>
+            <Link
+              href="/goals"
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-semibold transition ${
+                isGoalsTab
+                  ? "bg-white text-[#142D45] shadow-sm"
+                  : "text-slate-600"
+              }`}
+            >
+              <Target className="h-3.5 w-3.5 text-[#1D4562]" />
+              Mục tiêu
+            </Link>
           </div>
         </header>
 
