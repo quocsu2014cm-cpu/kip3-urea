@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { google } from "googleapis";
+import { getDriveClient, DRIVE_ROOT_FOLDER_ID } from "@/services/google-sheets";
 import { Readable } from "stream";
 
 export async function POST(req: NextRequest) {
   const session = await auth();
-  const accessToken = (session as unknown as Record<string, unknown>)?.accessToken as string;
 
-  if (!session?.user || !accessToken) {
+  if (!session?.user) {
     return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
   }
 
@@ -18,9 +17,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Chưa chọn file nào" }, { status: 400 });
     }
 
-    const authClient = new google.auth.OAuth2();
-    authClient.setCredentials({ access_token: accessToken });
-    const drive = google.drive({ version: "v3", auth: authClient });
+    // Luôn dùng quyền Google Drive của máy chủ (GOOGLE_REFRESH_TOKEN)
+    const drive = getDriveClient();
 
     const buffer = Buffer.from(await file.arrayBuffer());
     const stream = Readable.from(buffer);
@@ -29,6 +27,7 @@ export async function POST(req: NextRequest) {
       requestBody: {
         name: file.name,
         mimeType: file.type || "application/octet-stream",
+        ...(DRIVE_ROOT_FOLDER_ID ? { parents: [DRIVE_ROOT_FOLDER_ID] } : {}),
       },
       media: {
         mimeType: file.type || "application/octet-stream",

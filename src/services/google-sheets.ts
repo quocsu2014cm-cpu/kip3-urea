@@ -4,7 +4,7 @@ export const SPREADSHEET_ID = process.env.GOOGLE_SHEET_ID!;
 export const DRIVE_ROOT_FOLDER_ID = process.env.GOOGLE_DRIVE_ROOT_FOLDER_ID!;
 
 /**
- * Tạo OAuth2 client từ GOOGLE_REFRESH_TOKEN của Admin trong .env.local
+ * Tạo OAuth2 client từ GOOGLE_REFRESH_TOKEN của Admin trong biến môi trường
  * (Không cần người dùng đăng nhập bằng Gmail nữa)
  */
 export function getServerOAuthClient() {
@@ -31,27 +31,17 @@ export async function getServerAccessToken(): Promise<string> {
 }
 
 /**
- * Trả về Google Sheets client.
- * Nếu không truyền accessToken (hoặc truyền token rỗng), tự động dùng GOOGLE_REFRESH_TOKEN của máy chủ.
+ * Trả về Google Sheets client luôn dùng quyền GOOGLE_REFRESH_TOKEN của máy chủ.
  */
-export function getSheetsClient(accessToken?: string) {
-  if (accessToken && accessToken !== "SERVER_TOKEN") {
-    const authClient = new google.auth.OAuth2();
-    authClient.setCredentials({ access_token: accessToken });
-    return google.sheets({ version: "v4", auth: authClient });
-  }
+export function getSheetsClient(_accessToken?: string) {
   return google.sheets({ version: "v4", auth: getServerOAuthClient() });
 }
 
 /**
- * Trả về Google Drive client dùng quyền của máy chủ.
+ * Trả về Google Drive client luôn dùng quyền GOOGLE_REFRESH_TOKEN của máy chủ.
  */
-export function getDriveClient(accessToken?: string) {
-  if (accessToken && accessToken !== "SERVER_TOKEN") {
-    const authClient = new google.auth.OAuth2();
-    authClient.setCredentials({ access_token: accessToken });
-    return google.drive({ version: "v3", auth: authClient });
-  }
+export function getDriveClient(_accessToken?: string) {
   return google.drive({ version: "v3", auth: getServerOAuthClient() });
 }
+
 export const SHEET_HEADERS: Record<string, string[]> = {};
