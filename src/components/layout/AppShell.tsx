@@ -26,6 +26,9 @@ import {
   Menu,
   X,
   Target,
+  KeyRound,
+  Loader2,
+  CheckCircle2,
 } from "lucide-react";
 
 interface AppShellProps {
@@ -64,13 +67,63 @@ export function AppShell({
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  // State cho hộp thoại Đổi mật khẩu
+  const [pwModalOpen, setPwModalOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [pwLoading, setPwLoading] = useState(false);
+  const [pwError, setPwError] = useState("");
+  const [pwSuccess, setPwSuccess] = useState("");
+
   // Kiểm tra đang ở Tab nào
   const isGoalsTab = pathname === "/goals" || pathname.startsWith("/goals/");
 
-  // Tự đóng menu khi chuyển sang trang khác trên điện thoại
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [pathname]);
+
+  function openPwModal() {
+    setPwError("");
+    setPwSuccess("");
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
+    setPwModalOpen(true);
+  }
+
+  async function handleChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setPwError("");
+    setPwSuccess("");
+
+    if (newPassword !== confirmPassword) {
+      setPwError("Mật khẩu mới và xác nhận mật khẩu không khớp.");
+      return;
+    }
+
+    setPwLoading(true);
+    try {
+      const res = await fetch("/api/auth/change-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setPwError(data.error || "Đổi mật khẩu thất bại.");
+      } else {
+        setPwSuccess(data.message || "Đổi mật khẩu thành công!");
+        setCurrentPassword("");
+        setNewPassword("");
+        setConfirmPassword("");
+      }
+    } catch {
+      setPwError("Có lỗi kết nối. Vui lòng thử lại.");
+    } finally {
+      setPwLoading(false);
+    }
+  }
 
   const items =
     role === "ADMIN"
@@ -95,7 +148,7 @@ export function AppShell({
         />
       )}
 
-      {/* Sidebar bên trái: trượt trên điện thoại, cố định trên máy tính */}
+      {/* Sidebar bên trái */}
       <aside
         className={`fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col bg-[#142D45] text-white transition-transform duration-200 ease-in-out lg:static lg:z-auto lg:w-60 lg:translate-x-0 print:hidden ${
           mobileMenuOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"
@@ -116,7 +169,6 @@ export function AppShell({
             </div>
           </div>
 
-          {/* Nút đóng X chỉ hiện trên điện thoại */}
           <button
             type="button"
             onClick={() => setMobileMenuOpen(false)}
@@ -157,7 +209,6 @@ export function AppShell({
         <header className="sticky top-0 z-30 border-b border-slate-200 bg-white print:hidden">
           <div className="flex h-14 items-center justify-between gap-2 px-3 sm:px-5">
             <div className="flex min-w-0 items-center gap-3">
-              {/* Nút mở menu ☰ chỉ hiện trên điện thoại */}
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
@@ -193,15 +244,14 @@ export function AppShell({
                 </Link>
               </div>
 
-              {/* Tiêu đề gọn trên điện thoại */}
               <p className="truncate text-sm font-bold text-[#142D45] md:hidden">
                 Kíp 3 – Urea
               </p>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
               <div className="text-right leading-tight">
-                <p className="max-w-[120px] truncate text-xs font-bold uppercase text-[#142D45] sm:max-w-none">
+                <p className="max-w-[110px] truncate text-xs font-bold uppercase text-[#142D45] sm:max-w-none">
                   {userName}
                 </p>
                 <p className="hidden text-[11px] text-slate-500 sm:block">
@@ -212,6 +262,18 @@ export function AppShell({
                   {role}
                 </p>
               </div>
+
+              {/* Nút Đổi mật khẩu */}
+              <button
+                type="button"
+                onClick={openPwModal}
+                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50"
+                title="Đổi mật khẩu"
+              >
+                <KeyRound className="h-3.5 w-3.5 text-[#1D4562]" />
+                <span className="hidden sm:inline">Đổi MK</span>
+              </button>
+
               <form action={signOutAction}>
                 <button
                   type="submit"
@@ -254,6 +316,103 @@ export function AppShell({
 
         <main className="flex-1 p-3 sm:p-5">{children}</main>
       </div>
+
+      {/* Modal Đổi mật khẩu */}
+      {pwModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 print:hidden">
+          <div className="w-full max-w-sm rounded-xl bg-white p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <KeyRound className="h-5 w-5 text-[#1D4562]" />
+                <h3 className="text-base font-bold text-[#142D45]">
+                  Đổi mật khẩu
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPwModalOpen(false)}
+                className="rounded p-1 text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleChangePassword} className="space-y-3 text-sm">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-600">
+                  Mật khẩu hiện tại *
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 focus:border-[#1D4562] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-600">
+                  Mật khẩu mới *
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={4}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 focus:border-[#1D4562] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-600">
+                  Xác nhận mật khẩu mới *
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={4}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 focus:border-[#1D4562] focus:outline-none"
+                />
+              </div>
+
+              {pwError && (
+                <div className="rounded-lg bg-red-50 p-2.5 text-xs text-red-600">
+                  {pwError}
+                </div>
+              )}
+
+              {pwSuccess && (
+                <div className="flex items-center gap-1.5 rounded-lg bg-emerald-50 p-2.5 text-xs text-[#21966B]">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <span>{pwSuccess}</span>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setPwModalOpen(false)}
+                  className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                >
+                  Đóng
+                </button>
+                <button
+                  type="submit"
+                  disabled={pwLoading}
+                  className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#21966B] px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                >
+                  {pwLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  Lưu mật khẩu
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
