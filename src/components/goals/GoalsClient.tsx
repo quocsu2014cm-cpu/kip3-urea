@@ -28,6 +28,7 @@ interface GoalItem {
   status: string;
   note: string;
   parent_id?: string;
+  sort_order?: string | number;
 }
 
 const LEVELS = ["Tất cả", "Công ty", "Nhà máy", "Xưởng Urea", "Kíp 3"];
@@ -82,7 +83,11 @@ export function GoalsClient({ role }: { role: string }) {
   const [parentInfo, setParentInfo] = useState<{ id: string; title: string } | null>(null);
 
   const [updateItem, setUpdateItem] = useState<GoalItem | null>(null);
-  const [updateForm, setUpdateForm] = useState({ progress: 0, note: "" });
+  const [updateForm, setUpdateForm] = useState({
+    progress: 0,
+    note: "",
+    sort_order: "",
+  });
 
   const [form, setForm] = useState({
     level: "Kíp 3",
@@ -95,6 +100,7 @@ export function GoalsClient({ role }: { role: string }) {
     progress: 0,
     note: "",
     parent_id: "",
+    sort_order: "",
   });
 
   async function loadData() {
@@ -128,6 +134,7 @@ export function GoalsClient({ role }: { role: string }) {
       progress: 0,
       note: "",
       parent_id: "",
+      sort_order: "",
     });
     setOpenAdd(true);
   }
@@ -145,6 +152,7 @@ export function GoalsClient({ role }: { role: string }) {
       progress: 0,
       note: "",
       parent_id: parent.id,
+      sort_order: "",
     });
     setOpenAdd(true);
   }
@@ -212,6 +220,7 @@ export function GoalsClient({ role }: { role: string }) {
               ? "IN_PROGRESS"
               : "NOT_STARTED",
           note: updateForm.note,
+          sort_order: updateForm.sort_order,
         }),
       });
       const data = await res.json();
@@ -260,6 +269,23 @@ export function GoalsClient({ role }: { role: string }) {
     COMPLETED: 3,
   };
 
+  // Hàm sắp xếp ưu tiên theo sort_order (nhỏ đứng trước), nếu bằng hoặc trống thì theo mức độ gấp
+  const sortByOrder = (
+    a: (typeof enriched)[number],
+    b: (typeof enriched)[number]
+  ) => {
+    const oa =
+      a.sort_order !== undefined && a.sort_order !== "" && !isNaN(Number(a.sort_order))
+        ? Number(a.sort_order)
+        : 9999;
+    const ob =
+      b.sort_order !== undefined && b.sort_order !== "" && !isNaN(Number(b.sort_order))
+        ? Number(b.sort_order)
+        : 9999;
+    if (oa !== ob) return oa - ob;
+    return priority[a.deadline.key] - priority[b.deadline.key];
+  };
+
   // Nhóm các mục tiêu con theo parent_id
   const childrenMap: Record<string, typeof enriched> = {};
   enriched.forEach((it) => {
@@ -281,9 +307,7 @@ export function GoalsClient({ role }: { role: string }) {
     parentId: string,
     depth = 1
   ): Array<{ item: (typeof enriched)[number]; depth: number }> {
-    const kids = (childrenMap[parentId] || []).sort(
-      (a, b) => priority[a.deadline.key] - priority[b.deadline.key]
-    );
+    const kids = [...(childrenMap[parentId] || [])].sort(sortByOrder);
     const result: Array<{ item: (typeof enriched)[number]; depth: number }> = [];
     for (const k of kids) {
       result.push({ item: k, depth });
@@ -305,7 +329,7 @@ export function GoalsClient({ role }: { role: string }) {
         it.description.toLowerCase().includes(q);
       return matchLevel && matchSelf;
     })
-    .sort((a, b) => priority[a.deadline.key] - priority[b.deadline.key]);
+    .sort(sortByOrder);
 
   const viewingRoot = viewingRootId
     ? enriched.find((i) => i.id === viewingRootId) || null
@@ -389,7 +413,7 @@ export function GoalsClient({ role }: { role: string }) {
         <div className="rounded-lg bg-red-50 p-3 text-xs text-red-700">{error}</div>
       )}
 
-      {/* Danh sách thẻ mục tiêu lớn (gọn đều, bấm vào mở bảng mục tiêu con) */}
+      {/* Danh sách thẻ mục tiêu lớn */}
       {loading ? (
         <div className="rounded-xl border border-slate-200 bg-white py-12 text-center text-sm text-slate-500">
           <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />
@@ -431,6 +455,11 @@ export function GoalsClient({ role }: { role: string }) {
                 <div>
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
+                      {item.sort_order !== undefined && item.sort_order !== "" && (
+                        <span className="rounded-md bg-[#142D45] px-1.5 py-0.5 text-[11px] font-bold text-white">
+                          #{item.sort_order}
+                        </span>
+                      )}
                       <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-[#142D45]">
                         {item.level}
                       </span>
@@ -522,12 +551,14 @@ export function GoalsClient({ role }: { role: string }) {
                         setUpdateForm({
                           progress: item.progress,
                           note: item.note || "",
+                          sort_order:
+                            item.sort_order !== undefined ? String(item.sort_order) : "",
                         });
                       }}
                       className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-[#1D4562] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#142D45]"
                     >
                       <Edit3 className="h-3 w-3" />
-                      Tiến độ
+                      Tiến độ / STT
                     </button>
                     {isAdmin && (
                       <button
@@ -636,6 +667,12 @@ export function GoalsClient({ role }: { role: string }) {
                                 className="space-y-0.5"
                               >
                                 <div className="flex flex-wrap items-center gap-1.5">
+                                  {sub.sort_order !== undefined &&
+                                    sub.sort_order !== "" && (
+                                      <span className="rounded bg-[#142D45] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                                        #{sub.sort_order}
+                                      </span>
+                                    )}
                                   <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
                                     Cấp {depth + 1}
                                   </span>
@@ -644,7 +681,7 @@ export function GoalsClient({ role }: { role: string }) {
                                   </span>
                                 </div>
                                 {sub.description && (
-                                  <p className="whitespace-pre-line text-[11px] text-slate-600 leading-relaxed">
+                                  <p className="whitespace-pre-line text-[11px] leading-relaxed text-slate-600">
                                     {sub.description}
                                   </p>
                                 )}
@@ -655,7 +692,7 @@ export function GoalsClient({ role }: { role: string }) {
                                 )}
                               </div>
                             </td>
-                            <td className="px-3 py-2.5 align-top text-slate-700 break-words leading-relaxed">
+                            <td className="px-3 py-2.5 align-top leading-relaxed text-slate-700 break-words">
                               {sub.owner || "—"}
                             </td>
                             <td className="px-3 py-2.5 align-top whitespace-nowrap">
@@ -719,10 +756,14 @@ export function GoalsClient({ role }: { role: string }) {
                                     setUpdateForm({
                                       progress: sub.progress,
                                       note: sub.note || "",
+                                      sort_order:
+                                        sub.sort_order !== undefined
+                                          ? String(sub.sort_order)
+                                          : "",
                                     });
                                   }}
                                   className="cursor-pointer rounded bg-[#1D4562] p-1 text-white hover:bg-[#142D45]"
-                                  title="Cập nhật tiến độ"
+                                  title="Cập nhật tiến độ / STT"
                                 >
                                   <Edit3 className="h-3.5 w-3.5" />
                                 </button>
@@ -773,7 +814,7 @@ export function GoalsClient({ role }: { role: string }) {
               </button>
             </div>
             <form onSubmit={handleAdd} className="space-y-3 text-sm">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-slate-600">
                     Cấp mục tiêu *
@@ -798,6 +839,20 @@ export function GoalsClient({ role }: { role: string }) {
                     placeholder="VD: Nguyễn Quốc Sự"
                     value={form.owner}
                     onChange={(e) => setForm({ ...form, owner: e.target.value })}
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-600">
+                    Thứ tự hiển thị (STT)
+                  </label>
+                  <input
+                    type="number"
+                    placeholder="VD: 1, 2, 3..."
+                    value={form.sort_order}
+                    onChange={(e) =>
+                      setForm({ ...form, sort_order: e.target.value })
+                    }
                     className="w-full rounded-lg border border-slate-200 px-3 py-2"
                   />
                 </div>
@@ -888,13 +943,13 @@ export function GoalsClient({ role }: { role: string }) {
         </div>
       )}
 
-      {/* Modal Cập nhật tiến độ */}
+      {/* Modal Cập nhật tiến độ & thứ tự */}
       {updateItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
             <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-base font-bold text-[#142D45]">
-                Cập nhật tiến độ
+                Cập nhật tiến độ &amp; thứ tự
               </h3>
               <button
                 onClick={() => setUpdateItem(null)}
@@ -927,6 +982,23 @@ export function GoalsClient({ role }: { role: string }) {
                     })
                   }
                   className="w-full accent-[#21966B]"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-600">
+                  Thứ tự hiển thị (số nhỏ đứng trước, VD: 1, 2, 3...)
+                </label>
+                <input
+                  type="number"
+                  value={updateForm.sort_order}
+                  onChange={(e) =>
+                    setUpdateForm({
+                      ...updateForm,
+                      sort_order: e.target.value,
+                    })
+                  }
+                  placeholder="Để trống sẽ tự xếp cuối"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2"
                 />
               </div>
               <div>

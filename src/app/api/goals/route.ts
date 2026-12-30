@@ -5,7 +5,7 @@ import { v4 as uuidv4 } from "uuid";
 
 // Cột sheet GOALS:
 // A:id | B:level | C:title | D:description | E:owner | F:target
-// G:start_date | H:due_date | I:progress | J:status | K:note | L:parent_id
+// G:start_date | H:due_date | I:progress | J:status | K:note | L:parent_id | M:sort_order
 
 export async function GET() {
   const session = await auth();
@@ -17,7 +17,7 @@ export async function GET() {
     const sheets = getSheetsClient();
     const res = await sheets.spreadsheets.values.get({
       spreadsheetId: SPREADSHEET_ID,
-      range: "GOALS!A2:L",
+      range: "GOALS!A2:M",
     });
 
     const rows = res.data.values || [];
@@ -36,6 +36,7 @@ export async function GET() {
         status: r[9] || "NOT_STARTED",
         note: r[10] || "",
         parent_id: r[11] || "",
+        sort_order: r[12] || "",
       }))
       .reverse();
 
@@ -77,6 +78,9 @@ export async function POST(req: NextRequest) {
       status,
       body.note || "",
       body.parent_id || "",
+      body.sort_order !== undefined && body.sort_order !== ""
+        ? String(body.sort_order)
+        : "",
     ];
 
     const sheets = getSheetsClient();
@@ -138,6 +142,17 @@ export async function PATCH(req: NextRequest) {
         values: [[String(progress), status, body.note ?? ""]],
       },
     });
+
+    if (body.sort_order !== undefined) {
+      await sheets.spreadsheets.values.update({
+        spreadsheetId: SPREADSHEET_ID,
+        range: `GOALS!M${sheetRow}`,
+        valueInputOption: "RAW",
+        requestBody: {
+          values: [[body.sort_order === "" ? "" : String(body.sort_order)]],
+        },
+      });
+    }
 
     return NextResponse.json({ success: true });
   } catch (err) {
