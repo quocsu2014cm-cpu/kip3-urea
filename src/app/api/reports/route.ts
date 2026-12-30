@@ -17,6 +17,20 @@ const KIP3_MEMBERS = [
   "Huê Hoàng Việt",
 ];
 
+/**
+ * TRỌNG SỐ TÍNH ĐIỂM TỔNG (anh có thể sửa lại đúng tỷ lệ quy chế Kíp 3)
+ * Ví dụ: 0.30 = 30%, 0.15 = 15%, ... (hoặc nhập thẳng hệ số 1, 1.5, 2...)
+ */
+const SCORE_WEIGHTS = {
+  ops: 0.30,        // Vận hành
+  training: 0.15,   // Đào tạo
+  equipment: 0.15,  // Chăm sóc thiết bị
+  tasks: 0.15,      // Nhiệm vụ
+  ideas: 0.10,      // Ý tưởng – Sáng kiến
+  union: 0.05,      // Đoàn thể
+  compliance: 0.10, // Tuân thủ – Kỷ luật
+};
+
 interface MemberScore {
   member: string;
   ops: number;
@@ -75,8 +89,7 @@ function toYearMonth(raw?: string): string {
 
 export async function GET(req: NextRequest) {
   const session = await auth();
-  const accessToken = (session as unknown as Record<string, unknown>)?.accessToken as string;
-  if (!session?.user || !accessToken) {
+  if (!session?.user) {
     return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
   }
 
@@ -91,7 +104,7 @@ export async function GET(req: NextRequest) {
   const month = !all && !from && !to ? toYearMonth(rawMonth) || defaultMonth : "";
 
   try {
-    const sheets = getSheetsClient(accessToken);
+    const sheets = getSheetsClient();
     const batch = await sheets.spreadsheets.values.batchGet({
       spreadsheetId: SPREADSHEET_ID,
       ranges: [
@@ -134,7 +147,6 @@ export async function GET(req: NextRequest) {
 
     for (const m of KIP3_MEMBERS) ensure(m);
 
-    // Kiểm tra bản ghi có nằm trong bộ lọc thời gian không
     const inPeriod = (dateStr?: string) => {
       if (all) return true;
       if (from || to) {
@@ -147,7 +159,6 @@ export async function GET(req: NextRequest) {
       return toYearMonth(dateStr) === month;
     };
 
-    // Riêng REWARDS thường lưu dạng YYYY-MM nên kiểm tra theo tháng
     const rewardInPeriod = (periodVal?: string) => {
       if (all) return true;
       const ym = toYearMonth(periodVal);
@@ -243,27 +254,34 @@ export async function GET(req: NextRequest) {
       (r) => r[10] === "APPROVED" && rewardInPeriod(r[2])
     ).length;
 
+    // Tính tổng điểm có nhân trọng số (làm tròn 2 chữ số thập phân)
     const rankings = Array.from(map.values())
-      .map((item) => ({
-        ...item,
-        total:
-          item.ops +
-          item.training +
-          item.equipment +
-          item.tasks +
-          item.ideas +
-          item.union +
-          item.compliance,
-      }))
+      .map((item) => {
+        const weightedTotal =
+          item.ops * SCORE_WEIGHTS.ops +
+          item.training * SCORE_WEIGHTS.training +
+          item.equipment * SCORE_WEIGHTS.equipment +
+          item.tasks * SCORE_WEIGHTS.tasks +
+          item.ideas * SCORE_WEIGHTS.ideas +
+          item.union * SCORE_WEIGHTS.union +
+          item.compliance * SCORE_WEIGHTS.compliance;
+
+        return {
+          ...item,
+          total: Math.round(weightedTotal * 100) / 100,
+        };
+      })
       .sort((a, b) => b.total - a.total);
 
-    const totalTeamScore = rankings.reduce((acc, it) => acc + it.total, 0);
+    const totalTeamScore =
+      Math.round(rankings.reduce((acc, it) => acc + it.total, 0) * 100) / 100;
 
     return NextResponse.json({
       month,
       from,
       to,
       all,
+      weights: SCORE_WEIGHTS,
       summary: {
         totalRecords,
         totalTeamScore,
