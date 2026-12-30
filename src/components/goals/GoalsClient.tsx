@@ -12,6 +12,7 @@ import {
   Target,
   Trash2,
   Edit3,
+  ListTree,
 } from "lucide-react";
 
 interface GoalItem {
@@ -26,6 +27,7 @@ interface GoalItem {
   progress: number;
   status: string;
   note: string;
+  parent_id?: string;
 }
 
 const LEVELS = ["Tất cả", "Công ty", "Nhà máy", "Xưởng Urea", "Kíp 3"];
@@ -75,6 +77,10 @@ export function GoalsClient({ role }: { role: string }) {
   const [openAdd, setOpenAdd] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  // Modal bảng xem mục tiêu con của một mục tiêu lớn
+  const [viewingRootId, setViewingRootId] = useState<string | null>(null);
+  const [parentInfo, setParentInfo] = useState<{ id: string; title: string } | null>(null);
+
   const [updateItem, setUpdateItem] = useState<GoalItem | null>(null);
   const [updateForm, setUpdateForm] = useState({ progress: 0, note: "" });
 
@@ -88,6 +94,7 @@ export function GoalsClient({ role }: { role: string }) {
     due_date: "",
     progress: 0,
     note: "",
+    parent_id: "",
   });
 
   async function loadData() {
@@ -108,6 +115,40 @@ export function GoalsClient({ role }: { role: string }) {
     loadData();
   }, []);
 
+  function openAddRoot() {
+    setParentInfo(null);
+    setForm({
+      level: levelFilter !== "Tất cả" ? levelFilter : "Kíp 3",
+      title: "",
+      description: "",
+      owner: "",
+      target: "",
+      start_date: new Date().toISOString().slice(0, 10),
+      due_date: "",
+      progress: 0,
+      note: "",
+      parent_id: "",
+    });
+    setOpenAdd(true);
+  }
+
+  function openAddChild(parent: GoalItem) {
+    setParentInfo({ id: parent.id, title: parent.title });
+    setForm({
+      level: parent.level,
+      title: "",
+      description: "",
+      owner: parent.owner || "",
+      target: "",
+      start_date: new Date().toISOString().slice(0, 10),
+      due_date: parent.due_date || "",
+      progress: 0,
+      note: "",
+      parent_id: parent.id,
+    });
+    setOpenAdd(true);
+  }
+
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
@@ -121,17 +162,6 @@ export function GoalsClient({ role }: { role: string }) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Lưu thất bại");
       setOpenAdd(false);
-      setForm({
-        level: "Kíp 3",
-        title: "",
-        description: "",
-        owner: "",
-        target: "",
-        start_date: new Date().toISOString().slice(0, 10),
-        due_date: "",
-        progress: 0,
-        note: "",
-      });
       await loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Có lỗi xảy ra");
@@ -204,13 +234,13 @@ export function GoalsClient({ role }: { role: string }) {
       );
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Xóa thất bại");
+      if (viewingRootId === item.id) setViewingRootId(null);
       await loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Có lỗi xảy ra");
     }
   }
 
-  // Thống kê tự động
   const enriched = items.map((it) => ({
     ...it,
     deadline: getDeadlineState(it),
@@ -223,7 +253,6 @@ export function GoalsClient({ role }: { role: string }) {
     overdue: enriched.filter((i) => i.deadline.key === "OVERDUE").length,
   };
 
-  // Lọc và sắp xếp: ưu tiên Quá hạn -> Sắp đến hạn -> Đang thực hiện -> Hoàn thành
   const priority: Record<string, number> = {
     OVERDUE: 0,
     DUE_SOON: 1,
@@ -231,17 +260,57 @@ export function GoalsClient({ role }: { role: string }) {
     COMPLETED: 3,
   };
 
-  const filtered = enriched
+  // Nhóm các mục tiêu con theo parent_id
+  const childrenMap: Record<string, typeof enriched> = {};
+  enriched.forEach((it) => {
+    const pid = it.parent_id || "";
+    if (pid) {
+      if (!childrenMap[pid]) childrenMap[pid] = [];
+      childrenMap[pid].push(it);
+    }
+  });
+
+  // Đếm tổng số mục tiêu con nhiều cấp
+  function countDescendants(id: string): number {
+    const kids = childrenMap[id] || [];
+    return kids.reduce((sum, k) => sum + 1 + countDescendants(k.id), 0);
+  }
+
+  // Làm phẳng cây mục tiêu con để hiển thị dạng bảng có thụt lề
+  function flattenDescendants(
+    parentId: string,
+    depth = 1
+  ): Array<{ item: (typeof enriched)[number]; depth: number }> {
+    const kids = (childrenMap[parentId] || []).sort(
+      (a, b) => priority[a.deadline.key] - priority[b.deadline.key]
+    );
+    const result: Array<{ item: (typeof enriched)[number]; depth: number }> = [];
+    for (const k of kids) {
+      result.push({ item: k, depth });
+      result.push(...flattenDescendants(k.id, depth + 1));
+    }
+    return result;
+  }
+
+  // Lọc mục tiêu gốc (không có parent_id)
+  const q = search.trim().toLowerCase();
+  const rootItems = enriched
     .filter((it) => {
+      if (it.parent_id) return false;
       const matchLevel = levelFilter === "Tất cả" || it.level === levelFilter;
-      const q = search.toLowerCase();
-      const matchText =
+      if (!q) return matchLevel;
+      const matchSelf =
         it.title.toLowerCase().includes(q) ||
         it.owner.toLowerCase().includes(q) ||
         it.description.toLowerCase().includes(q);
-      return matchLevel && matchText;
+      return matchLevel && matchSelf;
     })
     .sort((a, b) => priority[a.deadline.key] - priority[b.deadline.key]);
+
+  const viewingRoot = viewingRootId
+    ? enriched.find((i) => i.id === viewingRootId) || null
+    : null;
+  const viewingRows = viewingRoot ? flattenDescendants(viewingRoot.id, 1) : [];
 
   return (
     <div className="space-y-4">
@@ -307,7 +376,7 @@ export function GoalsClient({ role }: { role: string }) {
             />
           </div>
           <button
-            onClick={() => setOpenAdd(true)}
+            onClick={openAddRoot}
             className="flex cursor-pointer items-center gap-2 rounded-lg bg-[#21966B] px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
           >
             <Plus className="h-4 w-4" />
@@ -320,20 +389,22 @@ export function GoalsClient({ role }: { role: string }) {
         <div className="rounded-lg bg-red-50 p-3 text-xs text-red-700">{error}</div>
       )}
 
-      {/* Danh sách mục tiêu */}
+      {/* Danh sách thẻ mục tiêu lớn (gọn đều, bấm vào mở bảng mục tiêu con) */}
       {loading ? (
         <div className="rounded-xl border border-slate-200 bg-white py-12 text-center text-sm text-slate-500">
           <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />
           Đang tải danh sách mục tiêu...
         </div>
-      ) : filtered.length === 0 ? (
+      ) : rootItems.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white py-12 text-center text-sm text-slate-500">
           Chưa có mục tiêu nào phù hợp. Bấm <strong>+ Thêm mục tiêu</strong> để bắt đầu.
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {filtered.map((item) => {
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {rootItems.map((item) => {
             const d = item.deadline;
+            const totalKids = countDescendants(item.id);
+
             const badgeClass =
               d.key === "COMPLETED"
                 ? "bg-emerald-50 text-[#21966B] border-emerald-200"
@@ -359,9 +430,22 @@ export function GoalsClient({ role }: { role: string }) {
               >
                 <div>
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-[#142D45]">
-                      {item.level}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-[#142D45]">
+                        {item.level}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setViewingRootId(item.id)}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-[#1D4562] hover:bg-sky-100"
+                      >
+                        <ListTree className="h-3 w-3" />
+                        {totalKids > 0
+                          ? `Xem bảng (${totalKids} mục con)`
+                          : "Mở bảng chi tiết"}
+                      </button>
+                    </div>
+
                     <span
                       className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${badgeClass}`}
                     >
@@ -372,9 +456,15 @@ export function GoalsClient({ role }: { role: string }) {
                     </span>
                   </div>
 
-                  <h3 className="text-sm font-bold text-[#142D45]">{item.title}</h3>
+                  <h3
+                    onClick={() => setViewingRootId(item.id)}
+                    className="cursor-pointer text-sm font-bold text-[#142D45] hover:text-[#1D4562] hover:underline"
+                    title="Bấm để mở bảng mục tiêu con"
+                  >
+                    {item.title}
+                  </h3>
                   {item.description && (
-                    <p className="mt-1 whitespace-pre-line text-xs text-slate-600">
+                    <p className="mt-1 line-clamp-2 whitespace-pre-line text-xs text-slate-600">
                       {item.description}
                     </p>
                   )}
@@ -386,72 +476,69 @@ export function GoalsClient({ role }: { role: string }) {
                     </div>
                     <div>
                       Hạn chót:{" "}
-                      <strong className="text-slate-700">
-                        {item.due_date || "—"}
-                      </strong>
+                      <strong className="text-slate-700">{item.due_date || "—"}</strong>
                     </div>
-                    {item.target && (
-                      <div className="col-span-2">
-                        Chỉ tiêu:{" "}
-                        <strong className="text-slate-700">{item.target}</strong>
-                      </div>
-                    )}
                   </div>
 
-                  {/* Thanh tiến độ */}
                   <div className="mt-3">
-                    <div className="mb-1 flex justify-between text-xs font-medium">
+                    <div className="mb-1 flex justify-between text-[11px] font-medium">
                       <span className="text-slate-500">Tiến độ</span>
                       <span className="text-[#142D45]">{item.progress}%</span>
                     </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/70">
                       <div
                         className={`h-full rounded-full transition-all ${barClass}`}
-                        style={{ width: `${Math.min(100, Math.max(0, item.progress))}%` }}
+                        style={{
+                          width: `${Math.min(100, Math.max(0, item.progress))}%`,
+                        }}
                       />
                     </div>
                   </div>
-
-                  {item.note && (
-                    <p className="mt-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs text-slate-600">
-                      <strong>Ghi chú:</strong> {item.note}
-                    </p>
-                  )}
                 </div>
 
-                {/* Thao tác */}
-                <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3">
-                  {d.key !== "COMPLETED" && (
-                    <button
-                      onClick={() => handleQuickComplete(item)}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-[#21966B] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      Xác nhận hoàn thành
-                    </button>
-                  )}
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
                   <button
-                    onClick={() => {
-                      setUpdateItem(item);
-                      setUpdateForm({
-                        progress: item.progress,
-                        note: item.note || "",
-                      });
-                    }}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-[#1D4562] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-[#142D45]"
+                    type="button"
+                    onClick={() => openAddChild(item)}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[#21966B] bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-[#21966B] hover:bg-emerald-100"
                   >
-                    <Edit3 className="h-3.5 w-3.5" />
-                    Cập nhật tiến độ
+                    <Plus className="h-3.5 w-3.5" />
+                    Thêm mục tiêu nhỏ
                   </button>
-                  {isAdmin && (
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {d.key !== "COMPLETED" && (
+                      <button
+                        onClick={() => handleQuickComplete(item)}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-[#21966B] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                      >
+                        <CheckCircle2 className="h-3 w-3" />
+                        Hoàn thành
+                      </button>
+                    )}
                     <button
-                      onClick={() => handleDelete(item)}
-                      className="cursor-pointer rounded-md p-1.5 text-red-500 hover:bg-red-50"
-                      title="Xóa"
+                      onClick={() => {
+                        setUpdateItem(item);
+                        setUpdateForm({
+                          progress: item.progress,
+                          note: item.note || "",
+                        });
+                      }}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-[#1D4562] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#142D45]"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Edit3 className="h-3 w-3" />
+                      Tiến độ
                     </button>
-                  )}
+                    {isAdmin && (
+                      <button
+                        onClick={() => handleDelete(item)}
+                        className="cursor-pointer rounded-md p-1 text-red-500 hover:bg-red-50"
+                        title="Xóa"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             );
@@ -459,14 +546,225 @@ export function GoalsClient({ role }: { role: string }) {
         </div>
       )}
 
-      {/* Modal Thêm mục tiêu */}
+      {/* Modal Bảng chi tiết các mục tiêu nhỏ / mục tiêu con */}
+      {viewingRoot && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-3 sm:p-6">
+          <div className="flex max-h-[90vh] w-full max-w-5xl flex-col rounded-xl bg-white shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
+              <div>
+                <div className="mb-1 flex items-center gap-2">
+                  <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-[#142D45]">
+                    {viewingRoot.level}
+                  </span>
+                  <span className="text-xs text-slate-500">
+                    Bảng chi tiết mục tiêu con ({viewingRows.length} mục)
+                  </span>
+                </div>
+                <h2 className="text-base font-bold text-[#142D45]">
+                  {viewingRoot.title}
+                </h2>
+                {viewingRoot.description && (
+                  <p className="mt-0.5 text-xs text-slate-600">
+                    {viewingRoot.description}
+                  </p>
+                )}
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openAddChild(viewingRoot)}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#21966B] px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Thêm mục tiêu nhỏ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewingRootId(null)}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                  title="Đóng bảng"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-auto p-4 sm:p-5">
+              {viewingRows.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-200 py-12 text-center text-sm text-slate-500">
+                  Chưa có mục tiêu nhỏ nào bên trong. Bấm{" "}
+                  <strong>+ Thêm mục tiêu nhỏ</strong> ở góc trên để tạo.
+                </div>
+              ) : (
+                <div className="overflow-x-auto rounded-lg border border-slate-200">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead className="bg-slate-50 text-[11px] font-semibold uppercase text-slate-600">
+                      <tr>
+                        <th className="border-b border-slate-200 px-3 py-2.5">
+                          Mục tiêu nhỏ / Mục tiêu con
+                        </th>
+                        <th className="border-b border-slate-200 px-3 py-2.5 whitespace-nowrap">
+                          Phụ trách
+                        </th>
+                        <th className="border-b border-slate-200 px-3 py-2.5 whitespace-nowrap">
+                          Hạn chót
+                        </th>
+                        <th className="border-b border-slate-200 px-3 py-2.5 whitespace-nowrap">
+                          Tiến độ
+                        </th>
+                        <th className="border-b border-slate-200 px-3 py-2.5 text-right whitespace-nowrap">
+                          Thao tác
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 bg-white">
+                      {viewingRows.map(({ item: sub, depth }) => {
+                        const sd = sub.deadline;
+                        const sBadge =
+                          sd.key === "COMPLETED"
+                            ? "text-[#21966B] bg-emerald-50 border-emerald-200"
+                            : sd.key === "OVERDUE"
+                            ? "text-red-600 bg-red-50 border-red-200"
+                            : sd.key === "DUE_SOON"
+                            ? "text-amber-700 bg-amber-50 border-amber-200"
+                            : "text-[#1D4562] bg-sky-50 border-sky-200";
+                        return (
+                          <tr key={sub.id} className="hover:bg-slate-50/70">
+                            <td className="px-3 py-2.5 align-top">
+                              <div
+                                style={{ paddingLeft: `${(depth - 1) * 20}px` }}
+                                className="space-y-0.5"
+                              >
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                                    Cấp {depth + 1}
+                                  </span>
+                                  <span className="font-bold text-[#142D45]">
+                                    {sub.title}
+                                  </span>
+                                </div>
+                                {sub.description && (
+                                  <p className="whitespace-pre-line text-[11px] text-slate-600">
+                                    {sub.description}
+                                  </p>
+                                )}
+                                {sub.target && (
+                                  <p className="text-[11px] text-slate-500">
+                                    <strong>Chỉ tiêu:</strong> {sub.target}
+                                  </p>
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-3 py-2.5 align-top text-slate-700 whitespace-nowrap">
+                              {sub.owner || "—"}
+                            </td>
+                            <td className="px-3 py-2.5 align-top whitespace-nowrap">
+                              <div className="text-slate-700">
+                                {sub.due_date || "—"}
+                              </div>
+                              <span
+                                className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-[10px] font-semibold ${sBadge}`}
+                              >
+                                {sd.label}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2.5 align-top whitespace-nowrap">
+                              <div className="w-24">
+                                <div className="mb-1 flex justify-between text-[11px] font-semibold text-[#142D45]">
+                                  <span>{sub.progress}%</span>
+                                </div>
+                                <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                                  <div
+                                    className={`h-full rounded-full ${
+                                      sd.key === "COMPLETED"
+                                        ? "bg-[#21966B]"
+                                        : sd.key === "OVERDUE"
+                                        ? "bg-red-500"
+                                        : "bg-[#1D4562]"
+                                    }`}
+                                    style={{
+                                      width: `${Math.min(
+                                        100,
+                                        Math.max(0, sub.progress)
+                                      )}%`,
+                                    }}
+                                  />
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-3 py-2.5 align-top text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => openAddChild(sub)}
+                                  className="cursor-pointer rounded border border-[#21966B] bg-emerald-50 p-1 text-[#21966B] hover:bg-emerald-100"
+                                  title="Thêm mục tiêu con bên trong"
+                                >
+                                  <Plus className="h-3.5 w-3.5" />
+                                </button>
+                                {sd.key !== "COMPLETED" && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleQuickComplete(sub)}
+                                    className="cursor-pointer rounded bg-[#21966B] p-1 text-white hover:bg-emerald-700"
+                                    title="Xác nhận hoàn thành"
+                                  >
+                                    <CheckCircle2 className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setUpdateItem(sub);
+                                    setUpdateForm({
+                                      progress: sub.progress,
+                                      note: sub.note || "",
+                                    });
+                                  }}
+                                  className="cursor-pointer rounded bg-[#1D4562] p-1 text-white hover:bg-[#142D45]"
+                                  title="Cập nhật tiến độ"
+                                >
+                                  <Edit3 className="h-3.5 w-3.5" />
+                                </button>
+                                {isAdmin && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDelete(sub)}
+                                    className="cursor-pointer rounded p-1 text-red-500 hover:bg-red-50"
+                                    title="Xóa"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Thêm mục tiêu (lớn hoặc con) */}
       {openAdd && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl">
             <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-base font-bold text-[#142D45]">
-                Thêm mục tiêu mới
-              </h3>
+              <div>
+                <h3 className="text-base font-bold text-[#142D45]">
+                  {parentInfo ? "Thêm mục tiêu con" : "Thêm mục tiêu mới"}
+                </h3>
+                {parentInfo && (
+                  <p className="text-xs text-[#21966B]">
+                    Thuộc: <strong>{parentInfo.title}</strong>
+                  </p>
+                )}
+              </div>
               <button
                 onClick={() => setOpenAdd(false)}
                 className="rounded p-1 text-slate-400 hover:bg-slate-100"
@@ -533,7 +831,7 @@ export function GoalsClient({ role }: { role: string }) {
                   Chỉ tiêu / Kết quả kỳ vọng
                 </label>
                 <input
-                  placeholder="VD: Hoàn thành 100% tiêu chuẩn CILT trước quý 1"
+                  placeholder="VD: Hoàn thành 100% trước quý 2"
                   value={form.target}
                   onChange={(e) => setForm({ ...form, target: e.target.value })}
                   className="w-full rounded-lg border border-slate-200 px-3 py-2"

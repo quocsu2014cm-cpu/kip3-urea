@@ -5,7 +5,7 @@ import { v4 as uuidv4 } from "uuid";
 
 // Cột sheet GOALS:
 // A:id | B:level | C:title | D:description | E:owner | F:target
-// G:start_date | H:due_date | I:progress | J:status | K:note
+// G:start_date | H:due_date | I:progress | J:status | K:note | L:parent_id
 
 export async function GET() {
   const session = await auth();
@@ -17,7 +17,7 @@ export async function GET() {
     const sheets = getSheetsClient();
     const res = await sheets.spreadsheets.values.get({
       spreadsheetId: SPREADSHEET_ID,
-      range: "GOALS!A2:K",
+      range: "GOALS!A2:L",
     });
 
     const rows = res.data.values || [];
@@ -33,8 +33,9 @@ export async function GET() {
         start_date: r[6] || "",
         due_date: r[7] || "",
         progress: Number(r[8]) || 0,
-        status: r[9] || "NOT_STARTED", // NOT_STARTED | IN_PROGRESS | COMPLETED
+        status: r[9] || "NOT_STARTED",
         note: r[10] || "",
+        parent_id: r[11] || "",
       }))
       .reverse();
 
@@ -58,7 +59,10 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const id = uuidv4();
     const progress = Number(body.progress) || 0;
-    const status = progress >= 100 ? "COMPLETED" : body.status || (progress > 0 ? "IN_PROGRESS" : "NOT_STARTED");
+    const status =
+      progress >= 100
+        ? "COMPLETED"
+        : body.status || (progress > 0 ? "IN_PROGRESS" : "NOT_STARTED");
 
     const newRow = [
       id,
@@ -72,6 +76,7 @@ export async function POST(req: NextRequest) {
       String(progress),
       status,
       body.note || "",
+      body.parent_id || "",
     ];
 
     const sheets = getSheetsClient();
@@ -117,7 +122,13 @@ export async function PATCH(req: NextRequest) {
     const sheetRow = rowIndex + 2;
 
     const progress = Number(body.progress) ?? 0;
-    const status = body.status || (progress >= 100 ? "COMPLETED" : progress > 0 ? "IN_PROGRESS" : "NOT_STARTED");
+    const status =
+      body.status ||
+      (progress >= 100
+        ? "COMPLETED"
+        : progress > 0
+        ? "IN_PROGRESS"
+        : "NOT_STARTED");
 
     await sheets.spreadsheets.values.update({
       spreadsheetId: SPREADSHEET_ID,
