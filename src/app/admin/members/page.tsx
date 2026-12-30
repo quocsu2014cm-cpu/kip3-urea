@@ -3,7 +3,7 @@ import { MembersClient } from "@/components/admin/MembersClient";
 import { auth, signOut } from "@/lib/auth";
 import { redirect } from "next/navigation";
 
-export const instant = false;
+
 
 export default async function AdminMembersPage() {
   const session = await auth();

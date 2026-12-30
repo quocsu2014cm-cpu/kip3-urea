@@ -3,7 +3,7 @@ import { ComplianceClient } from "@/components/compliance/ComplianceClient";
 import { auth, signOut } from "@/lib/auth";
 import { redirect } from "next/navigation";
 
-export const instant = false;
+
 
 export default async function CompliancePage() {
   const session = await auth();

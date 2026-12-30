@@ -3,7 +3,7 @@ import { GalleryClient } from "@/components/gallery/GalleryClient";
 import { auth, signOut } from "@/lib/auth";
 import { redirect } from "next/navigation";
 
-export const instant = false;
+
 
 export default async function GalleryPage() {
   const session = await auth();

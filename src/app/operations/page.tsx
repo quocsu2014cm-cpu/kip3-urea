@@ -3,7 +3,7 @@ import { OperationsClient } from "@/components/operations/OperationsClient";
 import { auth, signOut } from "@/lib/auth";
 import { redirect } from "next/navigation";
 
-export const instant = false;
+
 
 export default async function OperationsPage() {
   const session = await auth();

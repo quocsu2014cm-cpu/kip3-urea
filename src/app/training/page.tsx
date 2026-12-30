@@ -3,7 +3,7 @@ import { TrainingClient } from "@/components/training/TrainingClient";
 import { auth, signOut } from "@/lib/auth";
 import { redirect } from "next/navigation";
 
-export const instant = false;
+
 
 export default async function TrainingPage() {
   const session = await auth();

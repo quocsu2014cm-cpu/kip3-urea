@@ -3,7 +3,7 @@ import { DocumentsClient } from "@/components/documents/DocumentsClient";
 import { auth, signOut } from "@/lib/auth";
 import { redirect } from "next/navigation";
 
-export const instant = false;
+
 
 export default async function DocumentsPage() {
   const session = await auth();

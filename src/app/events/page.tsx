@@ -3,7 +3,7 @@ import { EventsClient } from "@/components/events/EventsClient";
 import { auth, signOut } from "@/lib/auth";
 import { redirect } from "next/navigation";
 
-export const instant = false;
+
 
 export default async function EventsPage() {
   const session = await auth();

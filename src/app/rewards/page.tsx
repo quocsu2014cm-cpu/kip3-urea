@@ -3,7 +3,7 @@ import { RewardsClient } from "@/components/rewards/RewardsClient";
 import { auth, signOut } from "@/lib/auth";
 import { redirect } from "next/navigation";
 
-export const instant = false;
+
 
 export default async function RewardsPage() {
   const session = await auth();

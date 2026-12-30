@@ -597,22 +597,22 @@ export function GoalsClient({ role }: { role: string }) {
                 </div>
               ) : (
                 <div className="overflow-x-auto rounded-lg border border-slate-200">
-                  <table className="w-full border-collapse text-left text-xs">
+                  <table className="w-full table-fixed border-collapse text-left text-xs">
                     <thead className="bg-slate-50 text-[11px] font-semibold uppercase text-slate-600">
                       <tr>
-                        <th className="border-b border-slate-200 px-3 py-2.5">
+                        <th className="w-[50%] border-b border-slate-200 px-3 py-2.5">
                           Mục tiêu nhỏ / Mục tiêu con
                         </th>
-                        <th className="border-b border-slate-200 px-3 py-2.5 whitespace-nowrap">
+                        <th className="w-[18%] border-b border-slate-200 px-3 py-2.5">
                           Phụ trách
                         </th>
-                        <th className="border-b border-slate-200 px-3 py-2.5 whitespace-nowrap">
+                        <th className="w-[11%] border-b border-slate-200 px-3 py-2.5 whitespace-nowrap">
                           Hạn chót
                         </th>
-                        <th className="border-b border-slate-200 px-3 py-2.5 whitespace-nowrap">
+                        <th className="w-[10%] border-b border-slate-200 px-3 py-2.5 whitespace-nowrap">
                           Tiến độ
                         </th>
-                        <th className="border-b border-slate-200 px-3 py-2.5 text-right whitespace-nowrap">
+                        <th className="w-[11%] border-b border-slate-200 px-3 py-2.5 text-right whitespace-nowrap">
                           Thao tác
                         </th>
                       </tr>
@@ -630,7 +630,7 @@ export function GoalsClient({ role }: { role: string }) {
                             : "text-[#1D4562] bg-sky-50 border-sky-200";
                         return (
                           <tr key={sub.id} className="hover:bg-slate-50/70">
-                            <td className="px-3 py-2.5 align-top">
+                            <td className="px-3 py-2.5 align-top break-words">
                               <div
                                 style={{ paddingLeft: `${(depth - 1) * 20}px` }}
                                 className="space-y-0.5"
@@ -644,7 +644,7 @@ export function GoalsClient({ role }: { role: string }) {
                                   </span>
                                 </div>
                                 {sub.description && (
-                                  <p className="whitespace-pre-line text-[11px] text-slate-600">
+                                  <p className="whitespace-pre-line text-[11px] text-slate-600 leading-relaxed">
                                     {sub.description}
                                   </p>
                                 )}
@@ -655,7 +655,7 @@ export function GoalsClient({ role }: { role: string }) {
                                 )}
                               </div>
                             </td>
-                            <td className="px-3 py-2.5 align-top text-slate-700 whitespace-nowrap">
+                            <td className="px-3 py-2.5 align-top text-slate-700 break-words leading-relaxed">
                               {sub.owner || "—"}
                             </td>
                             <td className="px-3 py-2.5 align-top whitespace-nowrap">
@@ -669,7 +669,7 @@ export function GoalsClient({ role }: { role: string }) {
                               </span>
                             </td>
                             <td className="px-3 py-2.5 align-top whitespace-nowrap">
-                              <div className="w-24">
+                              <div className="w-full">
                                 <div className="mb-1 flex justify-between text-[11px] font-semibold text-[#142D45]">
                                   <span>{sub.progress}%</span>
                                 </div>

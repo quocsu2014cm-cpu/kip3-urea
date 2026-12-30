@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
 import { GoalsClient } from "@/components/goals/GoalsClient";
 
-export const instant = false;
+
 
 export default async function GoalsPage() {
   const session = await auth();

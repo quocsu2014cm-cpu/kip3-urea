@@ -3,7 +3,7 @@ import { TasksClient } from "@/components/tasks/TasksClient";
 import { auth, signOut } from "@/lib/auth";
 import { redirect } from "next/navigation";
 
-export const instant = false;
+
 
 export default async function TasksPage() {
   const session = await auth();

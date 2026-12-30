@@ -3,7 +3,7 @@ import { EquipmentClient } from "@/components/equipment/EquipmentClient";
 import { auth, signOut } from "@/lib/auth";
 import { redirect } from "next/navigation";
 
-export const instant = false;
+
 
 export default async function EquipmentPage() {
   const session = await auth();

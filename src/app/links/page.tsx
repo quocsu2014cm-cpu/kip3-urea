@@ -2,7 +2,7 @@ import { auth, signOut } from "@/lib/auth";
 import { AppShell } from "@/components/layout/AppShell";
 import { LinksClient } from "@/components/links/LinksClient";
 
-export const instant = false;
+
 
 export default async function LinksPage() {
   const session = await auth();
