@@ -26,6 +26,7 @@ import {
   Menu,
   X,
   Target,
+  AlertCircle,
   KeyRound,
   Loader2,
   CheckCircle2,
@@ -78,6 +79,8 @@ export function AppShell({
 
   // Kiểm tra đang ở Tab nào
   const isGoalsTab = pathname === "/goals" || pathname.startsWith("/goals/");
+  const isBacklogTab = pathname === "/backlog" || pathname.startsWith("/backlog/");
+  const isOpsTab = !isGoalsTab && !isBacklogTab;
 
   useEffect(() => {
     setMobileMenuOpen(false);
@@ -183,7 +186,7 @@ export function AppShell({
           {items.map((item) => {
             const Icon = item.icon;
             const active =
-              !isGoalsTab &&
+              isOpsTab &&
               (pathname === item.href || pathname.startsWith(`${item.href}/`));
             return (
               <Link
@@ -223,7 +226,7 @@ export function AppShell({
                 <Link
                   href="/dashboard"
                   className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-                    !isGoalsTab
+                    isOpsTab
                       ? "bg-white text-[#142D45] shadow-sm"
                       : "text-slate-600 hover:text-[#142D45]"
                   }`}
@@ -241,6 +244,17 @@ export function AppShell({
                 >
                   <Target className="h-3.5 w-3.5 text-[#1D4562]" />
                   Theo dõi Mục tiêu
+                </Link>
+                <Link
+                  href="/backlog"
+                  className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                    isBacklogTab
+                      ? "bg-white text-[#142D45] shadow-sm"
+                      : "text-slate-600 hover:text-[#142D45]"
+                  }`}
+                >
+                  <AlertCircle className="h-3.5 w-3.5 text-amber-600" />
+                  Theo dõi Tồn đọng
                 </Link>
               </div>
 
@@ -291,18 +305,18 @@ export function AppShell({
           <div className="flex items-center gap-1.5 border-t border-slate-100 bg-slate-50 px-3 py-1.5 md:hidden">
             <Link
               href="/dashboard"
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-semibold transition ${
-                !isGoalsTab
+              className={`flex flex-1 items-center justify-center gap-1 rounded-md px-2 py-1.5 text-xs font-semibold transition ${
+                isOpsTab
                   ? "bg-white text-[#142D45] shadow-sm"
                   : "text-slate-600"
               }`}
             >
               <Factory className="h-3.5 w-3.5 text-[#21966B]" />
-              Vận hành SX
+              Vận hành
             </Link>
             <Link
               href="/goals"
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-semibold transition ${
+              className={`flex flex-1 items-center justify-center gap-1 rounded-md px-2 py-1.5 text-xs font-semibold transition ${
                 isGoalsTab
                   ? "bg-white text-[#142D45] shadow-sm"
                   : "text-slate-600"
@@ -310,6 +324,17 @@ export function AppShell({
             >
               <Target className="h-3.5 w-3.5 text-[#1D4562]" />
               Mục tiêu
+            </Link>
+            <Link
+              href="/backlog"
+              className={`flex flex-1 items-center justify-center gap-1 rounded-md px-2 py-1.5 text-xs font-semibold transition ${
+                isBacklogTab
+                  ? "bg-white text-[#142D45] shadow-sm"
+                  : "text-slate-600"
+              }`}
+            >
+              <AlertCircle className="h-3.5 w-3.5 text-amber-600" />
+              Tồn đọng
             </Link>
           </div>
         </header>
