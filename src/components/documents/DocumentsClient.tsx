@@ -16,7 +16,7 @@ const CATEGORIES = [
   "Check list",
   "Thẻ đào tạo",
   "Hướng dẫn Vận hành TB",
-  "Hướng dẫn Dừng/Khởi động TB",
+  "Hướng dẫn Dừng/Chạy máy",
   "Quy trình",
   "Đánh giá rủi ro",
   "An toàn",
