@@ -21,7 +21,6 @@ const CATEGORIES = [
   "Đánh giá rủi ro",
   "An toàn",
   "Form mẫu/biểu mẫu",
-  "Tài liệu khác",
   "Khác",
 ];
 
@@ -54,7 +53,7 @@ export function DocumentsClient({ role }: { role: string }) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   const [form, setForm] = useState({
-    category: "Bài học một điểm (OPL)",
+    category: "Check list",
     title: "",
     version: "v1.0",
     drive_file_id: "",
