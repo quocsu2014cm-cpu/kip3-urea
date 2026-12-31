@@ -322,7 +322,16 @@ export function TrainingClient({ role }: { role: string }) {
         p.member_name.toLowerCase().includes(q) ||
         p.position.toLowerCase().includes(q) ||
         posItems.some((i) => i.topic.toLowerCase().includes(q));
-      return matchMember && matchText;
+      // Lọc theo kỳ thời gian: nếu không phải "Tất cả", chỉ hiện cương vị có ít nhất 1 nội dung
+      // có Ngày hoàn thành hoặc Hạn hoàn thành nằm trong khoảng ngày đang lọc
+      const matchDate =
+        isAllDates ||
+        posItems.some(
+          (i) =>
+            isDateInRange(i.training_date, dateFrom, dateTo) ||
+            isDateInRange(i.due_date || "", dateFrom, dateTo)
+        );
+      return matchMember && matchText && matchDate;
     })
     .sort((a, b) => {
       const oa = a.sort_order ? Number(a.sort_order) : 9999;
@@ -362,7 +371,7 @@ export function TrainingClient({ role }: { role: string }) {
             <p className="text-xs font-medium text-slate-500">Tổng cương vị đào tạo</p>
             <p className="mt-1 flex items-center gap-2 text-2xl font-bold text-[#142D45]">
               <GraduationCap className="h-5 w-5 text-[#1D4562]" />
-              {positions.length}
+              {sortedPositions.length}
             </p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -502,8 +511,8 @@ export function TrainingClient({ role }: { role: string }) {
           </div>
         ) : sortedPositions.length === 0 ? (
           <div className="rounded-xl border border-slate-200 bg-white py-12 text-center text-sm text-slate-500">
-            Chưa có cương vị đào tạo nào. Bấm{" "}
-            <strong className="text-[#21966B]">+ Thêm cương vị đào tạo</strong> để bắt đầu.
+            Không có cương vị nào có nội dung trong kỳ lọc này. Anh có thể bấm{" "}
+            <strong className="text-[#142D45]">Tất cả</strong> để xem toàn bộ danh sách.
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
