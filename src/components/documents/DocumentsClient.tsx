@@ -13,12 +13,15 @@ import {
 } from "lucide-react";
 
 const CATEGORIES = [
-  "Quy trình vận hành (SOP)",
-  "Bài học một điểm (OPL)",
-  "Tiêu chuẩn AM / CILT",
-  "An toàn / LOTO",
-  "Tài liệu kỹ thuật / Bản vẽ",
-  "Biểu mẫu / Báo cáo",
+  "Check list",
+  "Thẻ đào tạo",
+  "Hướng dẫn Vận hành TB",
+  "Hướng dẫn Dừng/Khởi động TB",
+  "Quy trình",
+  "Đánh giá rủi ro",
+  "An toàn",
+  "Form mẫu/biểu mẫu",
+  "Tài liệu khác",
   "Khác",
 ];
 
