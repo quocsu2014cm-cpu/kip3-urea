@@ -5,7 +5,7 @@ import { v4 as uuidv4 } from "uuid";
 
 // Cột sheet BACKLOG:
 // A:id | B:code | C:title | D:category | E:priority
-// F:owner | G:reported_date | H:due_date | I:status | J:note
+// F:owner | G:reported_date | H:due_date | I:status | J:note | K:maintenance_type
 
 export async function GET() {
   const session = await auth();
@@ -17,7 +17,7 @@ export async function GET() {
     const sheets = getSheetsClient();
     const res = await sheets.spreadsheets.values.get({
       spreadsheetId: SPREADSHEET_ID,
-      range: "BACKLOG!A2:J",
+      range: "BACKLOG!A2:K",
     });
 
     const rows = res.data.values || [];
@@ -34,6 +34,7 @@ export async function GET() {
         due_date: r[7] || "",
         status: r[8] || "OPEN",
         note: r[9] || "",
+        maintenance_type: r[10] || "",
       }))
       .reverse();
 
@@ -67,6 +68,7 @@ export async function POST(req: NextRequest) {
       body.due_date || "",
       body.status || "OPEN",
       body.note || "",
+      body.maintenance_type || "Online",
     ];
 
     const sheets = getSheetsClient();
@@ -111,12 +113,21 @@ export async function PATCH(req: NextRequest) {
     }
     const sheetRow = rowIndex + 2;
 
-    await sheets.spreadsheets.values.update({
+    const data: Array<{ range: string; values: string[][] }> = [
+      { range: `BACKLOG!I${sheetRow}:J${sheetRow}`, values: [[body.status || "OPEN", body.note ?? ""]] },
+    ];
+    if (body.maintenance_type !== undefined) {
+      data.push({
+        range: `BACKLOG!K${sheetRow}`,
+        values: [[body.maintenance_type]],
+      });
+    }
+
+    await sheets.spreadsheets.values.batchUpdate({
       spreadsheetId: SPREADSHEET_ID,
-      range: `BACKLOG!I${sheetRow}:J${sheetRow}`,
-      valueInputOption: "RAW",
       requestBody: {
-        values: [[body.status || "OPEN", body.note ?? ""]],
+        valueInputOption: "RAW",
+        data,
       },
     });
 

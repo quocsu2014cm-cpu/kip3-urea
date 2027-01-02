@@ -25,9 +25,11 @@ interface BacklogItem {
   due_date: string;
   status: string;
   note: string;
+  maintenance_type: string;
 }
 
 const CATEGORIES = ["Tất cả", "Thiết bị", "Công nghệ", "An toàn", "Khác"];
+const MAINT_TYPES = ["Online", "Offline", "VSTH", "BDTT", "Khác"];
 const STATUS_LABELS: Record<string, string> = {
   OPEN: "Chưa xử lý",
   IN_PROGRESS: "Đang xử lý",
@@ -42,17 +44,23 @@ export function BacklogClient({ role }: { role: string }) {
   const [search, setSearch] = useState("");
   const [catFilter, setCatFilter] = useState("Tất cả");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [maintFilter, setMaintFilter] = useState("ALL");
 
   const [openAdd, setOpenAdd] = useState(false);
   const [saving, setSaving] = useState(false);
   const [updateItem, setUpdateItem] = useState<BacklogItem | null>(null);
-  const [updateForm, setUpdateForm] = useState({ status: "OPEN", note: "" });
+  const [updateForm, setUpdateForm] = useState({
+    status: "OPEN",
+    maintenance_type: "Online",
+    note: "",
+  });
 
   const [form, setForm] = useState({
     code: "",
     title: "",
     category: "Thiết bị",
     priority: "Trung bình",
+    maintenance_type: "Online",
     owner: "",
     reported_date: new Date().toISOString().slice(0, 10),
     due_date: "",
@@ -96,6 +104,7 @@ export function BacklogClient({ role }: { role: string }) {
         title: "",
         category: "Thiết bị",
         priority: "Trung bình",
+        maintenance_type: "Online",
         owner: "",
         reported_date: new Date().toISOString().slice(0, 10),
         due_date: "",
@@ -122,6 +131,7 @@ export function BacklogClient({ role }: { role: string }) {
         body: JSON.stringify({
           id: updateItem.id,
           status: updateForm.status,
+          maintenance_type: updateForm.maintenance_type,
           note: updateForm.note,
         }),
       });
@@ -145,6 +155,7 @@ export function BacklogClient({ role }: { role: string }) {
         body: JSON.stringify({
           id: item.id,
           status: "CLOSED",
+          maintenance_type: item.maintenance_type,
           note: item.note,
         }),
       });
@@ -182,13 +193,25 @@ export function BacklogClient({ role }: { role: string }) {
   const filtered = items.filter((it) => {
     const matchCat = catFilter === "Tất cả" || it.category === catFilter;
     const matchStatus = statusFilter === "ALL" || it.status === statusFilter;
+    const matchMaint =
+      maintFilter === "ALL" || (it.maintenance_type || "") === maintFilter;
     const matchQ =
       !q ||
       it.code.toLowerCase().includes(q) ||
       it.title.toLowerCase().includes(q) ||
-      it.owner.toLowerCase().includes(q);
-    return matchCat && matchStatus && matchQ;
+      it.owner.toLowerCase().includes(q) ||
+      (it.maintenance_type || "").toLowerCase().includes(q);
+    return matchCat && matchStatus && matchMaint && matchQ;
   });
+
+  function getMaintBadgeClass(type: string) {
+    if (type === "Online") return "bg-emerald-50 text-[#21966B] border-emerald-200";
+    if (type === "Offline") return "bg-purple-50 text-purple-700 border-purple-200";
+    if (type === "VSTH") return "bg-sky-50 text-[#1D4562] border-sky-200";
+    if (type === "BDTT") return "bg-purple-50 text-purple-700 border-purple-200";
+    if (type === "Khác") return "bg-slate-100 text-slate-600 border-slate-200";
+    return "text-slate-400";
+  }
 
   return (
     <div className="space-y-4">
@@ -251,6 +274,18 @@ export function BacklogClient({ role }: { role: string }) {
             <option value="IN_PROGRESS">Đang xử lý</option>
             <option value="CLOSED">Đã đóng</option>
           </select>
+          <select
+            value={maintFilter}
+            onChange={(e) => setMaintFilter(e.target.value)}
+            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-[#1D4562] focus:outline-none"
+          >
+            <option value="ALL">Mọi đợt BD</option>
+            {MAINT_TYPES.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -293,11 +328,12 @@ export function BacklogClient({ role }: { role: string }) {
             <table className="w-full border-collapse text-left text-xs">
               <thead className="bg-slate-50 text-[11px] font-semibold uppercase text-slate-600">
                 <tr>
-                  <th className="w-[12%] border-b border-slate-200 px-3 py-2.5">Mã TB / VT</th>
-                  <th className="w-[32%] border-b border-slate-200 px-3 py-2.5">Nội dung tồn đọng</th>
+                  <th className="w-[11%] border-b border-slate-200 px-3 py-2.5">Mã TB / VT</th>
+                  <th className="w-[26%] border-b border-slate-200 px-3 py-2.5">Nội dung tồn đọng</th>
                   <th className="w-[12%] border-b border-slate-200 px-3 py-2.5">Phân loại / Mức độ</th>
-                  <th className="w-[14%] border-b border-slate-200 px-3 py-2.5">Phụ trách</th>
-                  <th className="w-[12%] border-b border-slate-200 px-3 py-2.5">Ngày / Hạn</th>
+                  <th className="w-[11%] border-b border-slate-200 px-3 py-2.5">Thực hiện bảo dưỡng</th>
+                  <th className="w-[11%] border-b border-slate-200 px-3 py-2.5">Phụ trách</th>
+                  <th className="w-[11%] border-b border-slate-200 px-3 py-2.5">Ngày / Hạn</th>
                   <th className="w-[10%] border-b border-slate-200 px-3 py-2.5">Trạng thái</th>
                   <th className="w-[8%] border-b border-slate-200 px-3 py-2.5 text-right">Thao tác</th>
                 </tr>
@@ -335,6 +371,19 @@ export function BacklogClient({ role }: { role: string }) {
                           Mức: {it.priority}
                         </div>
                       </td>
+                      <td className="px-3 py-2.5 align-top">
+                        {it.maintenance_type ? (
+                          <span
+                            className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-semibold ${getMaintBadgeClass(
+                              it.maintenance_type
+                            )}`}
+                          >
+                            {it.maintenance_type}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </td>
                       <td className="px-3 py-2.5 align-top text-slate-700">
                         {it.owner || "—"}
                       </td>
@@ -365,6 +414,7 @@ export function BacklogClient({ role }: { role: string }) {
                               setUpdateItem(it);
                               setUpdateForm({
                                 status: it.status,
+                                maintenance_type: it.maintenance_type || "Online",
                                 note: it.note || "",
                               });
                             }}
@@ -446,7 +496,7 @@ export function BacklogClient({ role }: { role: string }) {
                   className="w-full rounded-lg border border-slate-200 px-3 py-2"
                 />
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-slate-600">
                     Phân loại
@@ -478,6 +528,24 @@ export function BacklogClient({ role }: { role: string }) {
                     <option>Cao</option>
                     <option>Trung bình</option>
                     <option>Thấp</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-600">
+                    Thực hiện bảo dưỡng
+                  </label>
+                  <select
+                    value={form.maintenance_type}
+                    onChange={(e) =>
+                      setForm({ ...form, maintenance_type: e.target.value })
+                    }
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2"
+                  >
+                    {MAINT_TYPES.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -560,21 +628,44 @@ export function BacklogClient({ role }: { role: string }) {
               {updateItem.code} — {updateItem.title}
             </p>
             <form onSubmit={handleUpdate} className="space-y-4 text-sm">
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600">
-                  Trạng thái
-                </label>
-                <select
-                  value={updateForm.status}
-                  onChange={(e) =>
-                    setUpdateForm({ ...updateForm, status: e.target.value })
-                  }
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2"
-                >
-                  <option value="OPEN">Chưa xử lý</option>
-                  <option value="IN_PROGRESS">Đang xử lý</option>
-                  <option value="CLOSED">Đã đóng</option>
-                </select>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-600">
+                    Trạng thái
+                  </label>
+                  <select
+                    value={updateForm.status}
+                    onChange={(e) =>
+                      setUpdateForm({ ...updateForm, status: e.target.value })
+                    }
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2"
+                  >
+                    <option value="OPEN">Chưa xử lý</option>
+                    <option value="IN_PROGRESS">Đang xử lý</option>
+                    <option value="CLOSED">Đã đóng</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-600">
+                    Thực hiện bảo dưỡng
+                  </label>
+                  <select
+                    value={updateForm.maintenance_type}
+                    onChange={(e) =>
+                      setUpdateForm({
+                        ...updateForm,
+                        maintenance_type: e.target.value,
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2"
+                  >
+                    {MAINT_TYPES.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-600">
